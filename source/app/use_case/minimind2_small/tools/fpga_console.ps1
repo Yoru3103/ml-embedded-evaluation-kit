@@ -81,8 +81,8 @@ try {
         Write-Host "Sent $promptCount prompt tokens (context $contextLength). Waiting for reply..."
         $decoder = [Text.Encoding]::UTF8.GetDecoder()
         while ($true) {
-            $header = Read-Frame '^(MINIMIND_DEMO (ACCEPT|START|CHUNK|TIMING|DONE|ERROR)|MINIMIND_(BREAKDOWN|PROFILE|QDQ|CLAMP)) ' $TimeoutSeconds
-            if ($header -match '^MINIMIND_(BREAKDOWN|PROFILE|QDQ|CLAMP) ') {
+            $header = Read-Frame '^(MINIMIND_DEMO (ACCEPT|START|CHUNK|TIMING|DONE|ERROR)|MINIMIND_(BREAKDOWN|PROFILE|QDQ|CLAMP)|(?:INFO - )?MINIMIND_TIME) ' $TimeoutSeconds
+            if ($header -match '^(?:INFO - )?MINIMIND_(BREAKDOWN|PROFILE|QDQ|CLAMP|TIME) ') {
                 if ($Measure) { $profileLines += $header }
                 continue
             }

@@ -9,13 +9,17 @@ param(
     [string]$BuildDirectory,
     [string]$ModelPath,
     [string]$CompilerBin,
+    [switch]$TimingAdapter,
     [ValidateSet('Configure','Build')][string]$Action = 'Build',
     [ValidateRange(1,128)][int]$Jobs = 4
 )
 $ErrorActionPreference = 'Stop'
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '../..')).ProviderPath
 $case = if ($UseCase -eq 'hand-pose') { 'yolov8_pose' } else { $UseCase }
-if (-not $BuildDirectory) { $BuildDirectory = "build/$($Target.ToLowerInvariant())-file/$UseCase" }
+if (-not $BuildDirectory) {
+    $BuildDirectory = "build/$($Target.ToLowerInvariant())-file/$UseCase"
+    if ($TimingAdapter) { $BuildDirectory += '-ta-on' }
+}
 $models = @{
     kws_zh='resources_downloaded/kws_zh/pte_Dedicated_Sram_256k/wekws_dstcn_u85.pte'
     asr_zh='resources_downloaded/asr_zh/int8-state-768k/zipformer_small_ctc_zh_u85_1024_dedicated_768k_int8_state.pte'
@@ -25,7 +29,9 @@ $models = @{
 }
 if (-not $ModelPath) { $ModelPath = $models[$UseCase] }
 $temporaryBase = if ($Target -eq 'FPGA') { '0x72000000' } else { '0x94000000' }
-$timing = if ($Target -eq 'FPGA') { 'ON' } else { 'OFF' }
+$timing = if ($TimingAdapter -or ($Target -eq 'FPGA' -and $UseCase -ne 'asr_zh')) {
+    'ON'
+} else { 'OFF' }
 $options = @{
     Framework='pte'; Toolchain='ATFE'; Target=$Target; Action=$Action; UseCase=$case
     ModelPath=$ModelPath; BuildDirectory=$BuildDirectory; CompilerBin=$CompilerBin
@@ -43,7 +49,7 @@ switch ($UseCase) {
         $options.CacheSizeKiB=768; $options.ActivationBufferSize='0x00800000'
         $options.CMakeArgs += @('-DCPU_PROFILE_ENABLED=ON', '-Dasr_zh_INT8_STATE=ON',
             '-Dasr_zh_FIXED_FEATURES=OFF', '-Dasr_zh_VALIDATE=OFF', '-Dasr_zh_DUMP_TENSORS=OFF',
-            '-DML_FWK_TMP_MEM_BASE=0x76000000', '-DETHOS_U_NPU_TIMING_ADAPTER_ENABLED=OFF')
+            '-DML_FWK_TMP_MEM_BASE=0x76000000')
     }
     'asr' {
         $options.InputPath='resources/asr/samples/another_door.wav'

@@ -10,6 +10,7 @@ param(
     [ValidateSet(64, 128)][int]$ContextLength = 64,
     [switch]$TimingAdapter,
     [switch]$ProfileStages,
+    [switch]$LogNpuCycles,
     [switch]$Int16Kv,
     [switch]$Demo,
     [switch]$FastDemo,
@@ -56,7 +57,9 @@ $options = @(
     '-DMPS4_DISPLAY_ENABLED=OFF', '-DSEMIHOSTING_ENABLED=OFF', '-DINTERACTIVE_MODE=OFF',
     '-DCPU_PROFILE_ENABLED=ON'
 )
-if ($Demo) {
+if ($LogNpuCycles) {
+    $options += '-DMLEK_LOG_LEVEL=MLEK_LOG_LEVEL_INFO'
+} elseif ($Demo) {
     $options += '-DMLEK_LOG_LEVEL=MLEK_LOG_LEVEL_WARN'
 }
 if ($ModelPath) {

@@ -10,6 +10,7 @@ param(
     [string]$InputPath,
     [string]$CompilerBin,
     [string]$BuildDirectory,
+    [switch]$TimingAdapter,
     [ValidateRange(1, 32767)][int]$VadRms = 800,
     [ValidateRange(20, 5000)][int]$SilenceMs = 1000,
     [ValidateRange(200, 2000)][int]$PreRollMs = 600,
@@ -25,6 +26,7 @@ $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '../..')).ProviderPath
 if (-not $BuildDirectory) {
     $BuildDirectory = "build/fvp-audio/$UseCase"
     if ($InputMode -ne 'VSI') { $BuildDirectory += '-static' }
+    if ($TimingAdapter) { $BuildDirectory += '-ta-on' }
 }
 if (-not $ModelPath) {
     $ModelPath = if ($UseCase -eq 'kws_zh') {
@@ -40,13 +42,14 @@ if (-not $InputPath) {
     $InputPath = if ($UseCase -eq 'kws_zh') { 'resources/kws_zh/samples' }
         else { 'resources/asr/samples/another_door.wav' }
 }
+$timing = if ($TimingAdapter) { 'ON' } else { 'OFF' }
 $options = @{
     Framework='pte'; Toolchain='ATFE'; Target='FVP'; Action=$Action; UseCase=$UseCase
     MemoryMode='Dedicated_Sram'; CacheSizeKiB=256; BuildType='Release'; Jobs=$Jobs
     ModelPath=$ModelPath; InputPath=$InputPath; CompilerBin=$CompilerBin
     BuildDirectory=$BuildDirectory
     CMakeArgs=@("-D${UseCase}_INPUT_MODE=$InputMode", '-DSEMIHOSTING_ENABLED=OFF',
-        '-DMPS4_DISPLAY_ENABLED=ON', '-DETHOS_U_NPU_TIMING_ADAPTER_ENABLED=OFF',
+        '-DMPS4_DISPLAY_ENABLED=ON', "-DETHOS_U_NPU_TIMING_ADAPTER_ENABLED=$timing",
         '-DINTERACTIVE_MODE=OFF', '-DFVP_VSI_ENABLED=OFF',
         '-DHDLCD_FRAME_BUFFER_BASE_ADDRESS=0x74000000')
 }

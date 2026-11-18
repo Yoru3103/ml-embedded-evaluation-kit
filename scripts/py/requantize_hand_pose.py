@@ -63,7 +63,7 @@ def quantize(options: argparse.Namespace, spec: ethosu.EthosUCompileSpec) -> Pat
     """Calibrate INT8 body and A16W8 head using the existing training image manifest.
 
     :param options: Parsed paths and sample count.
-    :param spec:    U85 Dedicated256 compilation settings.
+    :param spec:    U85 Dedicated SRAM compilation settings.
     :returns:       Saved, newly calibrated PT2E program.
     """
     loaded = adapters.load_yolo_adapter(options.weights, input_size=224, pose_output="split")
@@ -86,12 +86,13 @@ def quantize(options: argparse.Namespace, spec: ethosu.EthosUCompileSpec) -> Pat
     return destination
 
 
-def lower(path: Path, output: Path, spec: ethosu.EthosUCompileSpec):
+def lower(path: Path, output: Path, spec: ethosu.EthosUCompileSpec, cache_kib: int):
     """Compile the saved quantized program to the existing four-output PTE contract.
 
     :param path:    Quantized PT2E program.
     :param output:  Output directory for PTE and compiler intermediates.
-    :param spec:    U85 Dedicated256 compilation settings.
+    :param spec:    U85 Dedicated SRAM compilation settings.
+    :param cache_kib: Dedicated SRAM cache size in KiB.
     """
     program = torch.export.load(path)
     edge = exir.to_edge_transform_and_lower(
@@ -103,7 +104,7 @@ def lower(path: Path, output: Path, spec: ethosu.EthosUCompileSpec):
         target_config=cortex_target.CortexMTargetConfig(cpu=cortex_target.CortexM.M85)).transform()
     executable = edge.to_executorch(
         config=exir.ExecutorchBackendConfig(extract_delegate_segments=False))
-    destination = output / "hand_pose_u85-1024_ded_256KiB_mixed.pte"
+    destination = output / f"hand_pose_u85-1024_ded_{cache_kib}KiB_mixed.pte"
     with destination.open("wb") as handle:
         executable.write_to_file(handle)
     print(f"PTE saved: {destination} bytes={destination.stat().st_size}", flush=True)
@@ -121,6 +122,7 @@ def main():
     parser.add_argument("--validation-directory", type=Path)
     parser.add_argument("--images", type=int, default=500)
     parser.add_argument("--threads", type=int, default=4)
+    parser.add_argument("--cache-kib", type=int, choices=(256, 384), default=256)
     parser.add_argument("--stage", choices=("all", "quantize", "lower"), default="all")
     parser.add_argument("--vela-ini", type=Path, default=toolkit / "configs/vela.ini")
     options = parser.parse_args()
@@ -129,7 +131,8 @@ def main():
     spec = ethosu.EthosUCompileSpec(
         target="ethos-u85-1024", system_config="Ethos_U85_SYS_DRAM_1024",
         memory_mode="Dedicated_Sram", config_ini=str(options.vela_ini),
-        extra_flags=["--optimise=Performance", "--arena-cache-size=262144"])
+        extra_flags=["--optimise=Performance",
+                     f"--arena-cache-size={options.cache_kib * 1024}"])
     intermediate = options.output / "compiler"
     intermediate.mkdir(exist_ok=True)
     spec.dump_intermediate_artifacts_to(str(intermediate))
@@ -137,7 +140,7 @@ def main():
     if options.stage != "lower":
         path = quantize(options, spec)
     if options.stage != "quantize":
-        lower(path, options.output, spec)
+        lower(path, options.output, spec, options.cache_kib)
 
 
 if __name__ == "__main__":

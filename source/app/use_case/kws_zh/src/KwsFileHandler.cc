@@ -4,6 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 #if defined(KWS_ZH_INPUT_UART)
+#    include "Profiler.hpp"
 #    include "../../../file_demo/include/UartFileInput.hpp"
 #    include "BufAttributes.hpp"
 #    include "hal.h"
@@ -50,6 +51,7 @@ bool ProcessFile(fwk::et::EtModel& model, const std::vector<std::string>& labels
 {
     static int16_t audio[30 * 16000] IFM_BUF_ATTRIBUTE;
     static KaldiFbank fbank;
+    Profiler profiler{"kws_zh_uart"};
     hal_display_clear(COLOR_BLACK);
     hal_display_set_text_color(COLOR_WHITE);
     const char* title = "Chinese KWS | send WAV";
@@ -74,9 +76,17 @@ bool ProcessFile(fwk::et::EtModel& model, const std::vector<std::string>& labels
         for (size_t start = 0; start < samples; start += KWS_ZH_WINDOW_STRIDE) {
             const size_t available = std::min(samples - start, KaldiFbank::kWindowSamples);
             const auto input       = model.GetInputTensor(0);
-            if (!fbank.Compute(
-                    audio + start, available, input->GetData<float>(), input->GetNumElements()) ||
-                !model.RunInference()) {
+            if (!fbank.Compute(audio + start,
+                               available,
+                               input->GetData<float>(),
+                               input->GetNumElements()) ||
+                !profiler.StartProfiling("Inference")) {
+                std::printf("FILE_ERROR %" PRIu32 " INFERENCE\n", id);
+                return false;
+            }
+            const bool inferenceSuccessful = model.RunInference();
+            const bool profileSuccessful   = profiler.StopProfiling();
+            if (!inferenceSuccessful || !profileSuccessful) {
                 std::printf("FILE_ERROR %" PRIu32 " INFERENCE\n", id);
                 return false;
             }
@@ -108,6 +118,7 @@ bool ProcessFile(fwk::et::EtModel& model, const std::vector<std::string>& labels
             const char* message = "No keyword detected";
             hal_display_show_text(message, std::strlen(message), 9, 120, false);
         }
+        profiler.PrintProfilingResult(true);
         std::printf("FILE_RESULT %" PRIu32 " %zu\n", id, count);
     }
 }

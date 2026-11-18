@@ -228,6 +228,7 @@ bool ClassifyUartAudioHandler(ApplicationContext& ctx)
         const auto start   = ReadConformerCpuCycles();
         bool success       = true;
         uint64_t npuCycles = 0;
+        hal_pmu_reset_npu();
         conformer_window::Decoder decoder(labels);
         const bool sliding = request.samples > conformer_window::kWindowSamples;
         for (size_t offset = 0;; offset += conformer_window::kHopSamples) {
@@ -262,11 +263,25 @@ bool ClassifyUartAudioHandler(ApplicationContext& ctx)
             text = decoder.Result();
         }
         const auto elapsed = ReadConformerCpuCycles() - start;
+        pmu_counters hardwareCounters{};
+        hal_pmu_get_counters(&hardwareCounters);
+        hal_pmu_final();
+        uint64_t npuTotalCycles = 0;
+        for (uint32_t counter = 0; counter < hardwareCounters.num_counters; ++counter) {
+            if (hardwareCounters.counters[counter].name &&
+                std::strcmp(hardwareCounters.counters[counter].name, "NPU TOTAL") == 0) {
+                npuTotalCycles = hardwareCounters.counters[counter].value;
+                break;
+            }
+        }
         if (!success) {
             printf("ASR_ERROR %" PRIu32 " INFERENCE\n", request.id);
             ShowUartStatus("Inference error - see UART");
             continue;
         }
+        printf("ASR_NPU_TOTAL %" PRIu32 " cycles=%" PRIu64 "\n",
+               request.id,
+               npuTotalCycles);
         previous = request;
         cached   = true;
         cachedNpu =
