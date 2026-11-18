@@ -1,5 +1,5 @@
 /*
- * SPDX-FileCopyrightText: Copyright 2021-2022, 2024-2025 Arm Limited and/or its
+ * SPDX-FileCopyrightText: Copyright 2021-2022, 2024-2026 Arm Limited and/or its
  * affiliates <open-source-office@arm.com>
  * SPDX-License-Identifier: Apache-2.0
  *
@@ -24,8 +24,25 @@
 #include "hal.h"
 #include "mlek/log/log_macros.h"
 
+#if defined(VWW_INPUT_SEMIHOST)
+#    include "../../../image_demo/include/ImageRequest.hpp"
+#    include "BufAttributes.hpp"
+
+#    include <cinttypes>
+#    include <cstdio>
+#endif
+
+#include <algorithm>
+#include <cstdint>
+
 namespace arm {
 namespace app {
+
+#if defined(VWW_INPUT_SEMIHOST)
+    namespace {
+        static uint8_t s_runtimeImage[VWW_INPUT_SIZE * VWW_INPUT_SIZE * 3] IFM_BUF_ATTRIBUTE;
+    }
+#endif
 
     /* Visual Wake Word inference handler. */
     bool ClassifyImageHandler(ApplicationContext& ctx)
@@ -79,6 +96,16 @@ namespace app {
                                       ctx.Get<Classifier&>("classifier"),
                                       ctx.Get<std::vector<std::string>&>("labels"),
                                       results);
+#if defined(VWW_INPUT_SEMIHOST)
+        if (nCols != VWW_INPUT_SIZE || nRows != VWW_INPUT_SIZE) {
+            printf_err("VWW_ERROR input dimensions mismatch\n");
+            return false;
+        }
+        constexpr size_t imageBytes = static_cast<size_t>(VWW_INPUT_SIZE) * VWW_INPUT_SIZE * 3;
+        uint32_t previous = 0;
+        bool havePrevious = false;
+        info("VWW_READY width=%" PRIu32 " height=%" PRIu32 "\n", nCols, nRows);
+#else
         hal_camera_init();
         auto bCamera = hal_camera_configure(nCols,
             nRows,
@@ -88,22 +115,56 @@ namespace app {
             printf_err("Failed to configure camera.\n");
             return false;
         }
+#endif
 
         while (true) {
 #ifdef INTERACTIVE_MODE
             AwaitUserInput(); // Wait for user input before moving forward.
 #endif /* INTERACTIVE_MODE */
 
-            hal_display_clear(COLOR_BLACK);
-            hal_camera_start();
-
             /* Strings for presentation/logging. */
             std::string str_inf{"Running inference... "};
+#if defined(VWW_INPUT_SEMIHOST)
+            uint32_t request = 0;
+            for (;;) {
+                FILE* file = std::fopen("vww-input.bin", "rb");
+                if (file) {
+                    const auto status = image_demo::ReadRequest(file,
+                                                                nCols,
+                                                                nRows,
+                                                                {"VWW1", displayChannels},
+                                                                s_runtimeImage,
+                                                                sizeof(s_runtimeImage),
+                                                                havePrevious,
+                                                                previous,
+                                                                request);
+                    std::fclose(file);
+                    if (status == image_demo::ReadStatus::ERROR) {
+                        printf_err("VWW_ERROR INPUT (length, dimensions or CRC)\n");
+                        return false;
+                    }
+                    if (status == image_demo::ReadStatus::READY) {
+                        break;
+                    }
+                }
+                for (volatile uint32_t delay = 0; delay < 1000000U; ++delay) {}
+            }
+            previous = request;
+            havePrevious = true;
+            const uint8_t* imgSrc = s_runtimeImage;
+            const size_t capturedFrameSize = imageBytes;
+            info("VWW_REQUEST id=%" PRIu32 "\n", request);
+#else
+            hal_display_clear(COLOR_BLACK);
+            hal_camera_start();
             uint32_t capturedFrameSize = 0;
             const uint8_t* imgSrc = hal_camera_get_captured_frame(&capturedFrameSize);
             if (!imgSrc || !capturedFrameSize) {
                 break;
             }
+#endif
+
+            hal_display_clear(COLOR_BLACK);
 
             /* Display this image on the LCD. */
             hal_display_show_image(imgSrc,
@@ -119,7 +180,7 @@ namespace app {
                 str_inf.c_str(), str_inf.size(), dataPsnTxtInfStartX, dataPsnTxtInfStartY, 0);
 
             const size_t imgSz =
-                inputTensor->Bytes() < capturedFrameSize ? inputTensor->Bytes() : capturedFrameSize;
+                std::min(static_cast<size_t>(inputTensor->Bytes()), capturedFrameSize);
 
             /* Run the pre-processing, inference and post-processing. */
             if (!preProcess.DoPreProcess(imgSrc, imgSz)) {
@@ -153,6 +214,18 @@ namespace app {
                 return false;
             }
             profiler.PrintProfilingResult();
+#if defined(VWW_INPUT_SEMIHOST)
+            if (results.empty()) {
+                info("VWW_RESULT id=%" PRIu32 " count=0\n", request);
+            } else {
+                const auto& result = results.front();
+                info("VWW_RESULT id=%" PRIu32 " count=%zu label=%s score=%f\n",
+                     request,
+                     results.size(),
+                     result.m_label.c_str(),
+                     result.m_normalisedVal);
+            }
+#endif
         }
         return true;
     }

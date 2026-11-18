@@ -9,7 +9,7 @@ param(
     [Parameter(ParameterSetName='Camera')][ValidateRange(0, 32)][int]$CameraIndex = 0,
     [Parameter(ParameterSetName='Camera')][ValidateSet('auto', 'dshow', 'msmf')]
     [string]$CameraBackend = 'dshow',
-    [ValidateSet('qrcode', 'hand-pose')][string]$Demo = 'qrcode',
+    [ValidateSet('qrcode', 'hand-pose', 'vww')][string]$Demo = 'qrcode',
     [ValidateSet('square', 'letterbox')][string]$CaptureFraming = 'letterbox',
     [string]$BuildDirectory = 'build/fvp-qrcode/dedicated-384k',
     [string]$Python = 'resources_downloaded/windows-executorch/env/Scripts/python.exe',
@@ -27,15 +27,37 @@ function Resolve-QrRunPath {
 }
 $BuildDirectory = Resolve-QrRunPath $BuildDirectory
 $FvpExecutable = Resolve-QrRunPath $FvpExecutable
-$useCase = if ($Demo -eq 'hand-pose') { 'yolov8_pose' } else { 'qrcode' }
-$marker = if ($Demo -eq 'hand-pose') { 'HAND_POSE' } else { 'QRCODE' }
+$useCase = switch ($Demo) {
+    'hand-pose' { 'yolov8_pose' }
+    'vww' { 'vww' }
+    default { 'qrcode' }
+}
+$marker = switch ($Demo) {
+    'hand-pose' { 'HAND_POSE' }
+    'vww' { 'VWW' }
+    default { 'QRCODE' }
+}
 $cache = Get-Content -LiteralPath (Join-Path $BuildDirectory 'CMakeCache.txt')
 foreach ($setting in @("${useCase}_INPUT_MODE=SEMIHOST", 'SEMIHOSTING_ENABLED=ON',
         'TARGET_PLATFORM=mps4', 'TARGET_SUBSYSTEM=sse-320', 'FPGA_PLATFORM_SSE_320=OFF',
         'MPS4_DISPLAY_ENABLED=ON', 'ETHOS_U_NPU_ID=U85', 'ETHOS_U_NPU_CONFIG_ID=Z1024',
         'ETHOS_U_NPU_TIMING_ADAPTER_ENABLED=OFF')) {
     $key, $value = $setting.Split('=')
-    if (-not ($cache -match "^${key}:[^=]+=$value`$")) { throw "Expected $Demo setting: $setting" }
+    $entry = @($cache | Where-Object { $_ -match "^${key}:[^=]+=(.*)$" })
+    $actual = if ($entry.Count -eq 1) { ($entry[0] -split '=', 2)[1] } else { $null }
+    $matchesValue = if ($value -eq 'ON') { $actual -in @('ON', 'TRUE', '1', 'YES') }
+        elseif ($value -eq 'OFF') { $actual -in @('OFF', 'FALSE', '0', 'NO') }
+        else { $actual -eq $value }
+    if (-not $matchesValue) { throw "Expected $Demo setting: $setting" }
+}
+if ($Demo -eq 'vww') {
+    foreach ($setting in @('ETHOS_U_NPU_MEMORY_MODE=Dedicated_Sram',
+            'ETHOS_U_NPU_CACHE_SIZE=393216', 'vww_IMAGE_SIZE=128')) {
+        $key, $value = $setting.Split('=')
+        if (-not ($cache -match "^${key}:[^=]+=$value`$")) {
+            throw "Expected VWW dedicated-384KiB setting: $setting"
+        }
+    }
 }
 $firmware = Resolve-QrRunPath (Join-Path $BuildDirectory "bin/mlek_$useCase.axf")
 if ($Camera -and $SmokeTimeoutSeconds -gt 0) {
@@ -60,7 +82,11 @@ try {
         $requestFile = Join-Path $inputDirectory "$Demo-input.bin"
         if (Test-Path -LiteralPath $requestFile) { Remove-Item -LiteralPath $requestFile }
     } else {
-        $sender = if ($Demo -eq 'hand-pose') { 'send-hand-pose-image.ps1' } else { 'send-qrcode-image.ps1' }
+        $sender = switch ($Demo) {
+            'hand-pose' { 'send-hand-pose-image.ps1' }
+            'vww' { 'send-vww-image.ps1' }
+            default { 'send-qrcode-image.ps1' }
+        }
         $sendOptions = @{ ImagePath=$ImagePath; BuildDirectory=$BuildDirectory; Python=$Python }
         if ($Demo -eq 'hand-pose') { $sendOptions.Framing = $CaptureFraming }
         & (Join-Path $PSScriptRoot $sender) @sendOptions
@@ -102,7 +128,8 @@ try {
     $tail = ''
     $deadline = [DateTime]::UtcNow.AddSeconds($SmokeTimeoutSeconds)
     if ($Demo -eq 'qrcode') { Write-Host 'QR/barcode detection only; no encoded-content decoding.' }
-    else { Write-Host 'Hand pose: RGB image, 21 keypoints and 20 skeleton edges.' }
+    elseif ($Demo -eq 'hand-pose') { Write-Host 'Hand pose: RGB image, 21 keypoints and 20 skeleton edges.' }
+    else { Write-Host 'Visual Wake Word: RGB image converted to grayscale for classification.' }
     Write-Host 'Press Ctrl+C or Q in this terminal to stop.'
     if (-not $Camera) { Write-Host 'Send another image from a second terminal.' }
     while (-not (Test-FvpAudioStopRequested)) {

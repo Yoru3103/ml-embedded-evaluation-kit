@@ -15,6 +15,7 @@ import numpy as np
 from prepare_qrcode_demo import encode_request, prepare_pixels, publish_request
 from prepare_hand_pose_demo import encode_request as encode_hand_request
 from prepare_hand_pose_demo import prepare_hand_pixels
+from prepare_vww_demo import encode_request as encode_vww_request
 
 WINDOW = "QR camera | SPACE: capture | Q / ESC: exit"
 
@@ -31,6 +32,7 @@ class DemoFormat(NamedTuple):
 FORMATS = {
     "qrcode": DemoFormat("qrcode", "qrcode", "QRCODE", "L"),
     "hand-pose": DemoFormat("yolov8_pose", "hand-pose", "HAND_POSE", "RGB", "square"),
+    "vww": DemoFormat("vww", "vww", "VWW", "RGB", "letterbox"),
 }
 
 
@@ -41,8 +43,8 @@ class CaptureSession:
         """Read model dimensions and open the log without loading old results.
 
         :param build:   Existing semihosted image demo build directory.
-        :param demo:    QR or hand-pose model selection.
-        :param framing: Optional field-of-view override for hand pose.
+        :param demo:    QR, hand-pose or VWW model selection.
+        :param framing: Optional field-of-view override for RGB models.
         """
         cache = (build / "CMakeCache.txt").read_text(encoding="utf-8")
         dimensions = []
@@ -50,7 +52,7 @@ class CaptureSession:
         if framing is not None:
             self.format = self.format._replace(framing=framing)
         for axis in ("WIDTH", "HEIGHT"):
-            key = "SIZE" if demo == "hand-pose" else axis
+            key = "SIZE" if demo in ("hand-pose", "vww") else axis
             match = re.search(rf"^{self.format.use_case}_IMAGE_{key}:[^=]+=(\d+)$",
                               cache, re.MULTILINE)
             if match is None:
@@ -81,7 +83,7 @@ class CaptureSession:
         :param frame:   RGB camera frame.
         :returns:       Image at model input dimensions.
         """
-        if self.format.mode == "RGB":
+        if self.format.stem == "hand-pose":
             return prepare_hand_pixels(frame, self.size[0], self.format.framing)
         return prepare_pixels(frame, *self.size, self.format.mode)
 
@@ -96,7 +98,10 @@ class CaptureSession:
         image = self.prepare(frame)
         request = secrets.randbits(32)
         image.save(self.build / f"{self.format.stem}-input-preview.png")
-        encode = encode_hand_request if self.format.mode == "RGB" else encode_request
+        encode = {
+            "hand-pose": encode_hand_request,
+            "vww": encode_vww_request,
+        }.get(self.format.stem, encode_request)
         publish_request(self.build / f"demo-input/{self.format.stem}-input.bin",
                         encode(image, request))
         self.pending = request

@@ -26,6 +26,17 @@ endif ()
 
 set(${use_case}_supports_${ML_FRAMEWORK} ON)
 
+USER_OPTION(${use_case}_INPUT_MODE "VWW image source: CAMERA or SEMIHOST" CAMERA STRING)
+set_property(CACHE ${use_case}_INPUT_MODE PROPERTY STRINGS CAMERA SEMIHOST)
+if (NOT ${use_case}_INPUT_MODE MATCHES "^(CAMERA|SEMIHOST)$")
+    message(FATAL_ERROR "vww_INPUT_MODE must be CAMERA or SEMIHOST")
+endif()
+if (${use_case}_INPUT_MODE STREQUAL "SEMIHOST" AND
+    (NOT TARGET_PLATFORM STREQUAL "mps4" OR NOT TARGET_SUBSYSTEM STREQUAL "sse-320" OR
+     FPGA_PLATFORM_SSE_320 OR NOT SEMIHOSTING_ENABLED OR NOT MPS4_DISPLAY_ENABLED))
+    message(FATAL_ERROR "VWW semihost demo requires SSE-320 FVP, semihosting and LCD")
+endif()
+
 # Append the API to use for this use case
 list(APPEND ${use_case}_API_LIST "vww")
 
@@ -34,6 +45,13 @@ set_input_file_path_user_option(".png" ${use_case})
 USER_OPTION(${use_case}_IMAGE_SIZE "Square image size in pixels. Images will be resized to this size."
     128
     STRING)
+
+if (${use_case}_INPUT_MODE STREQUAL "SEMIHOST")
+    add_library(vww_semihost_mode INTERFACE)
+    target_compile_definitions(vww_semihost_mode INTERFACE VWW_INPUT_SEMIHOST
+        VWW_INPUT_SIZE=${${use_case}_IMAGE_SIZE})
+    list(APPEND ${use_case}_LINK_LIBS vww_semihost_mode)
+endif()
 
 USER_OPTION(${use_case}_LABELS_TXT_FILE "Labels' txt file for the chosen model"
     ${MLEK_ROOT}/resources/${use_case}/labels/visual_wake_word_labels.txt
