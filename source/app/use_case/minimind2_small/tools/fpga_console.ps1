@@ -20,6 +20,7 @@ $serial.DtrEnable = $false
 $serial.RtsEnable = $false
 $serial.NewLine = "`n"
 $serial.WriteTimeout = 5000
+$script:boardDiagnosticLines = [System.Collections.ArrayList]::new()
 
 function Read-Frame([string]$Pattern, [int]$Seconds) {
     $watch = [Diagnostics.Stopwatch]::StartNew()
@@ -27,6 +28,10 @@ function Read-Frame([string]$Pattern, [int]$Seconds) {
         $serial.ReadTimeout = [Math]::Max(1, [int]($Seconds * 1000 - $watch.ElapsedMilliseconds))
         $line = $serial.ReadLine().TrimEnd("`r")
         if ($line -match $Pattern) { return $line }
+        [void]$script:boardDiagnosticLines.Add($line)
+        if ($script:boardDiagnosticLines.Count -gt 32) {
+            $script:boardDiagnosticLines.RemoveAt(0)
+        }
     }
     throw "Timed out on $Port waiting for MiniMind firmware."
 }
@@ -76,6 +81,7 @@ try {
         $firstTextMs = $null
         $boardTiming = $null
         $profileLines = @()
+        $script:boardDiagnosticLines.Clear()
         $serial.WriteLine($tokens)
         $promptCount = ($tokens -split ' ').Count
         Write-Host "Sent $promptCount prompt tokens (context $contextLength). Waiting for reply..."
@@ -140,6 +146,9 @@ try {
             }
             if ($header -match '^MINIMIND_DEMO ERROR ') {
                 Write-Host $header
+                foreach ($line in $script:boardDiagnosticLines) {
+                    Write-Host "[board] $line"
+                }
                 break
             }
         }

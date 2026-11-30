@@ -24,5 +24,6 @@ bool Infer(fwk::et::EtModel& model,
            size_t position,
            int32_t& nextToken,
            Timing& total,
-           const char* phase);
+           const char* phase,
+           const char** failureReason = nullptr);
 } // namespace arm::app::minimind2_small

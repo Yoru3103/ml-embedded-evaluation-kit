@@ -3,11 +3,11 @@
  * <open-source-office@arm.com>
  * SPDX-License-Identifier: Apache-2.0
  */
-#include "MiniMindReference.hpp"
 #include "MiniMindRuntime.hpp"
+#include "MiniMindReference.hpp"
 #ifdef MINIMIND_PROFILE_STAGES
-#include "MiniMindProfiler.hpp"
-#include "MiniMindQuantProfile.inc"
+#    include "MiniMindProfiler.hpp"
+#    include "MiniMindQuantProfile.inc"
 #endif
 
 #include "hal.h"
@@ -49,8 +49,7 @@ static bool GetTopToken(const fwk::et::EtModel& model, int32_t& token)
     const auto tensor = model.GetOutputTensor(0);
     if (!tensor || tensor->Type() != fwk::iface::TensorType::FP32 ||
         tensor->GetNumElements() != kVocabularySize || tensor->GetData<float>() == nullptr) {
-        printf_err("MiniMind2 output must be a %zu-element FP32 logits tensor\n",
-                   kVocabularySize);
+        printf_err("MiniMind2 output must be a %zu-element FP32 logits tensor\n", kVocabularySize);
         return false;
     }
 
@@ -79,18 +78,18 @@ static void PrintTop5(const fwk::et::EtModel& model, size_t position)
         return;
     }
     const float* logits = tensor->GetData<float>();
-    float values[5] = {-std::numeric_limits<float>::infinity(),
-                       -std::numeric_limits<float>::infinity(),
-                       -std::numeric_limits<float>::infinity(),
-                       -std::numeric_limits<float>::infinity(),
-                       -std::numeric_limits<float>::infinity()};
-    int32_t ids[5] = {-1, -1, -1, -1, -1};
+    float values[5]     = {-std::numeric_limits<float>::infinity(),
+                           -std::numeric_limits<float>::infinity(),
+                           -std::numeric_limits<float>::infinity(),
+                           -std::numeric_limits<float>::infinity(),
+                           -std::numeric_limits<float>::infinity()};
+    int32_t ids[5]      = {-1, -1, -1, -1, -1};
     for (size_t index = 0; index < kVocabularySize; ++index) {
         for (int slot = 0; slot < 5; ++slot) {
             if (logits[index] > values[slot]) {
                 for (int move = 4; move > slot; --move) {
                     values[move] = values[move - 1];
-                    ids[move]   = ids[move - 1];
+                    ids[move]    = ids[move - 1];
                 }
                 values[slot] = logits[index];
                 ids[slot]    = static_cast<int32_t>(index);
@@ -98,8 +97,8 @@ static void PrintTop5(const fwk::et::EtModel& model, size_t position)
             }
         }
     }
-    info("MINIMIND_TOP5 position=%zu ids=%" PRId32 ",%" PRId32 ",%" PRId32 ",%" PRId32
-         ",%" PRId32 " values=%.6f,%.6f,%.6f,%.6f,%.6f\n",
+    info("MINIMIND_TOP5 position=%zu ids=%" PRId32 ",%" PRId32 ",%" PRId32 ",%" PRId32 ",%" PRId32
+         " values=%.6f,%.6f,%.6f,%.6f,%.6f\n",
          position,
          ids[0],
          ids[1],
@@ -131,9 +130,7 @@ uint64_t CpuCycles()
 }
 
 double Milliseconds(uint64_t cycles, uint32_t frequency)
-{
-    return static_cast<double>(cycles) * 1000.0 / frequency;
-}
+{ return static_cast<double>(cycles) * 1000.0 / frequency; }
 
 void PrintTiming(const char* phase, size_t position, const Timing& timing)
 {
@@ -158,12 +155,19 @@ bool Infer(fwk::et::EtModel& model,
            size_t position,
            int32_t& nextToken,
            Timing& total,
-           const char* phase)
+           const char* phase,
+           const char** failureReason)
 {
+    if (failureReason != nullptr) {
+        *failureReason = nullptr;
+    }
     hal_pmu_reset();
     const uint64_t begin = CpuCycles();
     if (!SetInt64Input(model, 0, token) ||
         !SetInt32Input(model, 1, static_cast<int32_t>(position))) {
+        if (failureReason != nullptr) {
+            *failureReason = "input";
+        }
         hal_pmu_final();
         return false;
     }
@@ -172,21 +176,20 @@ bool Infer(fwk::et::EtModel& model,
     auto& profiler = GetProfiler();
     profiler.Begin(phase, invokeBegin);
 #endif
-    const bool invoked         = model.RunInference();
-    const uint64_t invokeEnd   = CpuCycles();
+    const bool invoked       = model.RunInference();
+    const uint64_t invokeEnd = CpuCycles();
 #ifdef MINIMIND_PROFILE_STAGES
     profiler.Finish(invokeEnd);
 #endif
-    const bool valid           = invoked && GetTopToken(model, nextToken);
-    if (valid && position <= 2) {
+    const bool outputValid = invoked && GetTopToken(model, nextToken);
+    if (outputValid && position <= 2) {
         PrintTop5(model, position);
     }
-    const uint64_t end         = CpuCycles();
+    const uint64_t end = CpuCycles();
     pmu_counters counters{};
     hal_pmu_get_counters(&counters);
     hal_pmu_final();
-    const Timing timing{Counter(counters, "NPU TOTAL"), invokeEnd - invokeBegin,
-                        end - begin, 1};
+    const Timing timing{Counter(counters, "NPU TOTAL"), invokeEnd - invokeBegin, end - begin, 1};
     PrintTiming(phase, position, timing);
 
     // Functional FVP --fast may not simulate the NPU or CPU PMU counters.
@@ -196,7 +199,23 @@ bool Infer(fwk::et::EtModel& model,
 #else
     const bool npuTimingValid = timing.npu != 0;
 #endif
-    if (!valid || !npuTimingValid) {
+    if (!invoked) {
+        if (failureReason != nullptr) {
+            *failureReason = "execute";
+        }
+        printf_err("MiniMind2 method execution failed at position %zu\n", position);
+        return false;
+    }
+    if (!outputValid) {
+        if (failureReason != nullptr) {
+            *failureReason = "output";
+        }
+        return false;
+    }
+    if (!npuTimingValid) {
+        if (failureReason != nullptr) {
+            *failureReason = "npu_counter_zero";
+        }
         printf_err("MiniMind2 inference/timing failed at position %zu\n", position);
         return false;
     }
@@ -213,12 +232,12 @@ bool Infer(fwk::et::EtModel& model,
 extern "C" decltype(ethosu_invoke_v3) __real_ethosu_invoke_v3;
 
 extern "C" int __wrap_ethosu_invoke_v3(struct ethosu_driver* driver,
-                                      const void* commands,
-                                      const int commandSize,
-                                      uint64_t* const bases,
-                                      const size_t* sizes,
-                                      const int count,
-                                      void* argument)
+                                       const void* commands,
+                                       const int commandSize,
+                                       uint64_t* const bases,
+                                       const size_t* sizes,
+                                       const int count,
+                                       void* argument)
 {
     using namespace arm::app::minimind2_small;
     const auto begin = CpuCycles();

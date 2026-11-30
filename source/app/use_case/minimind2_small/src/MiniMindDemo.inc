@@ -80,8 +80,12 @@ static void RunDemo(fwk::et::EtModel& model)
         Timing timing{};
         int32_t next = 0;
         bool ok = true;
+        const char* failureReason = nullptr;
+        const char* failurePhase = "prompt";
+        size_t failurePosition = 0;
         for (size_t i = 0; i < promptCount && ok; ++i) {
-            ok = Infer(model, prompt[i], i, next, timing, "prompt");
+            failurePosition = i;
+            ok = Infer(model, prompt[i], i, next, timing, "prompt", &failureReason);
         }
         const Timing prefillTiming = timing;
         const size_t replyLimit = kContextLength - promptCount;
@@ -100,22 +104,34 @@ static void RunDemo(fwk::et::EtModel& model)
                                 sizeof(tokenBytes),
                                 tokenByteCount)) {
                 ok = false;
+                failureReason = "decode";
+                failurePhase = "decode";
+                failurePosition = promptCount + emitted;
                 break;
             }
+            std::printf("MINIMIND_DEMO TOKEN %zu %ld\n",
+                        emitted,
+                        static_cast<long>(next));
             std::printf("MINIMIND_DEMO CHUNK %zu %zu\n", emitted, tokenByteCount);
             hal_uart_write_raw(reinterpret_cast<const uint8_t*>(tokenBytes), tokenByteCount);
             ++emitted;
             if (emitted < replyLimit) {
+                failurePhase = "decode";
+                failurePosition = promptCount + emitted - 1;
                 ok = Infer(model,
                            next,
-                           promptCount + emitted - 1,
+                           failurePosition,
                            next,
                            timing,
-                           "decode");
+                           "decode",
+                           &failureReason);
             }
         }
         if (!ok) {
-            std::printf("MINIMIND_DEMO ERROR inference_or_decode\n");
+            std::printf("MINIMIND_DEMO ERROR phase=%s position=%zu reason=%s\n",
+                        failurePhase,
+                        failurePosition,
+                        failureReason == nullptr ? "unknown" : failureReason);
             continue;
         }
 
