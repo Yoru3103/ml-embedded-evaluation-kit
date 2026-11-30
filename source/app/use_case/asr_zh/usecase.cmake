@@ -87,9 +87,10 @@ if (${${use_case}_DUMP_TENSORS} AND NOT SEMIHOSTING_ENABLED)
     message(FATAL_ERROR "asr_zh tensor dumping requires semihosting")
 endif()
 if (${${use_case}_BILINGUAL} AND
-    (NOT ETHOS_U_NPU_MEMORY_MODE STREQUAL "Dedicated_Sram" OR
+    ((NOT ETHOS_U_NPU_MEMORY_MODE STREQUAL "Dedicated_Sram" AND
+      NOT ETHOS_U_NPU_MEMORY_MODE STREQUAL "Shared_Sram") OR
      ${${use_case}_INT8_STATE} OR ${${use_case}_FIXED_FEATURES} OR ${${use_case}_VALIDATE}))
-    message(FATAL_ERROR "Bilingual asr_zh requires dedicated SRAM, INT16 states, and runtime audio")
+    message(FATAL_ERROR "Bilingual asr_zh requires Dedicated_Sram or Shared_Sram, INT16 states, and runtime audio")
 endif()
 if (${${use_case}_BILINGUAL})
     set(ASR_ZH_VOCAB_SIZE 11661)
