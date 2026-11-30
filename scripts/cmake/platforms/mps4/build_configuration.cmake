@@ -89,6 +89,51 @@ function(platform_custom_post_build)
         "${default_linker_script_path}"
         "${target_linker_script_override}")
 
+    set(qspi_model OFF)
+    if (PARSED_TARGET_NAME STREQUAL "mlek_qrcode" AND
+        (qrcode_MODEL_IN_QSPI OR qrcode_DDR_WEIGHT_COMPARISON))
+        set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${linker_script_path}")
+        file(READ "${linker_script_path}" model_linker)
+        set(model_region DDR)
+        if (qrcode_MODEL_IN_QSPI)
+            set(model_region QSPI)
+            set(qspi_model ON)
+            # Keep the ATFE boot and SRAM layout, but replace the DDR regions.
+            string(REGEX REPLACE "    DDR  .*\n}\n\nSECTIONS"
+                "    QSPI  (rx)  : ORIGIN = 0x38000000, LENGTH = 0x00800000\n}\n\nSECTIONS"
+                model_linker "${model_linker}")
+            if (model_linker MATCHES "DDR_dynamic_model" OR
+                NOT model_linker MATCHES "ORIGIN = 0x38000000")
+                message(FATAL_ERROR "Could not derive the qrcode QSPI memory region.")
+            endif()
+        endif()
+        string(TOLOWER "${model_region}" model_section_suffix)
+        string(REPLACE "        *(.rodata .rodata.*)"
+            "        *(ifm)\n        *(labels)\n        *(.rodata .rodata.*)"
+            model_linker "${model_linker}")
+        string(REGEX REPLACE "    \\.ddr\\.at_ddr :.*"
+            "    .model.at_${model_section_suffix} : ALIGN(16)
+    {
+        KEEP(*(nn_model))
+    } > ${model_region} AT > ${model_region}
+    ASSERT(SIZEOF(.model.at_${model_section_suffix}) > 0, \"Missing ${model_region} model\")
+
+    .unexpected_ddr (NOLOAD) : { *(activation_buf_dram) } > SRAM
+    ASSERT(SIZEOF(.unexpected_ddr) == 0, \"QR tensor arena must be in SRAM\")
+} /* SECTIONS */\n"
+            model_linker "${model_linker}")
+        if (model_linker MATCHES "\\.ddr\\.at_ddr" OR
+            NOT model_linker MATCHES "\\*\\(ifm\\)")
+            message(FATAL_ERROR "Could not derive the qrcode ${model_region} linker layout.")
+        endif()
+        set(linker_script_path
+            "${CMAKE_CURRENT_BINARY_DIR}/qrcode-${model_section_suffix}.llvm.ld")
+        file(CONFIGURE OUTPUT "${linker_script_path}" CONTENT "${model_linker}" @ONLY)
+        if (qrcode_QSPI_COMMAND_IN_SRAM OR qrcode_DDR_WEIGHT_COMPARISON)
+            target_link_options(${PARSED_TARGET_NAME} PRIVATE "LINKER:--wrap=ethosu_invoke_v3")
+        endif()
+    endif()
+
     # Add link options for the linker script to be used:
     add_linker_script(
         ${PARSED_TARGET_NAME}  # Target
@@ -113,6 +158,13 @@ function(platform_custom_post_build)
         set(LINKER_OUTPUT_BIN_TAGS  "boot.bin" "bram.bin"  "ddr.bin")
     endif()
 
+    set(MPS4_FPGA_CONFIG "${MLEK_SCRIPTS_DIR}/mps4/${TARGET_SUBSYSTEM}/images.txt")
+    if (qspi_model)
+        set(LINKER_SECTION_TAGS     "*.at_boot" "*.at_bram" "*.at_qspi")
+        set(LINKER_OUTPUT_BIN_TAGS  "boot.bin" "bram.bin" "qspi.bin")
+        set(MPS4_FPGA_CONFIG "${MLEK_SCRIPTS_DIR}/mps4/sse-320/images-qspi.txt")
+    endif()
+
     add_bin_generation_command(
             TARGET_NAME ${PARSED_TARGET_NAME}
             OUTPUT_DIR  ${SECTORS_BIN_DIR}
@@ -120,11 +172,9 @@ function(platform_custom_post_build)
             SECTION_PATTERNS    "${LINKER_SECTION_TAGS}"
             OUTPUT_BIN_NAMES    "${LINKER_OUTPUT_BIN_TAGS}")
 
-    set(MPS4_FPGA_CONFIG "${MLEK_SCRIPTS_DIR}/mps4/${TARGET_SUBSYSTEM}/images.txt")
-
     add_custom_command(TARGET ${PARSED_TARGET_NAME}
             POST_BUILD
-            COMMAND ${CMAKE_COMMAND} -E copy ${MPS4_FPGA_CONFIG} ${SECTORS_DIR})
+            COMMAND ${CMAKE_COMMAND} -E copy ${MPS4_FPGA_CONFIG} "${SECTORS_DIR}/images.txt")
 
     get_target_property(EXCLUDED_TARGET ${PARSED_TARGET_NAME} EXCLUDE_FROM_ALL)
 

@@ -161,6 +161,10 @@ target_include_directories(cmsis_device PUBLIC
 if (FPGA_PLATFORM_SSE_320)
     target_compile_definitions(${PLATFORM_DRIVERS_TARGET} PRIVATE
         FPGA=1)
+    option(MPS4_NPU_TA_FORCE_BYPASS "Bypass all FI101 NPU timing adapters in hardware" OFF)
+    if (MPS4_NPU_TA_FORCE_BYPASS AND TARGET_SUBSYSTEM STREQUAL "sse-320")
+        target_compile_definitions(${PLATFORM_DRIVERS_TARGET} PRIVATE MPS4_NPU_TA_FORCE_BYPASS=1)
+    endif()
 endif()
 
 ## Logging utilities:

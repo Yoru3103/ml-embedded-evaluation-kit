@@ -153,9 +153,18 @@ if (ETHOS_U_NPU_MEMORY_MODE STREQUAL Dedicated_Sram)
         NPU_REGIONCFG_0=3   # AXI1=M1
         NPU_REGIONCFG_1=3)  # AXI1=M1
 elseif (ETHOS_U_NPU_MEMORY_MODE STREQUAL Shared_Sram)
+    set(shared_sram_qconfig 3) # AXI1=M1
+    set(shared_sram_const_region 3) # AXI1=M1
+    if (USE_CASE_BUILD STREQUAL "qrcode" AND
+        (qrcode_QSPI_COMMAND_IN_SRAM OR qrcode_DDR_WEIGHT_COMPARISON))
+        set(shared_sram_qconfig 0) # AXI0=M0
+    endif()
+    if (qrcode_QSPI_WEIGHTS_ON_SRAM_AXI AND USE_CASE_BUILD STREQUAL "qrcode")
+        set(shared_sram_const_region 0) # FI101 QSPI is reached through SRAM AXI.
+    endif()
     target_compile_definitions(ethosu_core_driver PRIVATE
-        NPU_QCONFIG=3       # AXI1=M1
-        NPU_REGIONCFG_0=3   # AXI1=M1
+        NPU_QCONFIG=${shared_sram_qconfig}
+        NPU_REGIONCFG_0=${shared_sram_const_region}
         NPU_REGIONCFG_1=0)  # AXI0=M0
 else()
     target_compile_definitions(ethosu_core_driver PRIVATE

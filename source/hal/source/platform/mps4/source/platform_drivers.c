@@ -109,6 +109,19 @@ int platform_init(void)
 
 #if defined(ARM_NPU)
 
+#    if defined(MPS4_NPU_TA_FORCE_BYPASS)
+    /* FI101 AN 109762, sections 5.14.1 / table 5-50: bypass all four TAs. */
+    volatile uint32_t* const feedthrough = (volatile uint32_t*)0x51103000UL;
+    *feedthrough                         = 1U;
+    __DSB();
+    __ISB();
+    if ((*feedthrough & 1U) == 0U) {
+        printf_err("FI101 timing adapter bypass readback failed\n");
+        return 1;
+    }
+    info("NPU TA bypass readback: RB_FEEDTHROUGH=0x%08" PRIx32 "\n", *feedthrough);
+#    endif
+
 #    if defined(ETHOS_U_NPU_TIMING_ADAPTER_ENABLED)
     /* If the platform has timing adapter blocks along with Ethos-U core
      * block, initialise them here. */

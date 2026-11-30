@@ -1,0 +1,18 @@
+; SPDX-FileCopyrightText: Copyright 2026 Arm Limited and/or its affiliates
+; <open-source-office@arm.com>
+; SPDX-License-Identifier: Apache-2.0
+TITLE: Arm MPS4 SSE-320 QR code QSPI model
+; Program qspi.bin separately at the Flash offset mapped to 0x38000000.
+
+[IMAGES]
+TOTALIMAGES: 2
+
+IMAGE0PORT: 2
+IMAGE0ADDRESS: 0x00_1100_0000
+IMAGE0UPDATE: RAM
+IMAGE0FILE: \SOFTWARE\boot.bin
+
+IMAGE1PORT: 1
+IMAGE1ADDRESS: 0x00_1200_0000
+IMAGE1UPDATE: RAM
+IMAGE1FILE: \SOFTWARE\bram.bin

@@ -25,9 +25,11 @@ if ($info.status -ne 'built' -or $configuration.TARGET_PLATFORM -ne 'mps4' -or
     throw 'Select a completed MPS4 SSE-320 FPGA build.'
 }
 $cacheKiB = [int]$configuration.ETHOS_U_NPU_CACHE_SIZE / 1024
+$qspiModel = $configuration.qrcode_MODEL_IN_QSPI -in @('ON', 'TRUE', '1')
 if (-not $OutputDirectory) {
+    $layout = if ($qspiModel) { 'qspi' } else { "${cacheKiB}k" }
     $OutputDirectory = Join-Path $repoRoot `
-        "build/board-test-packages/$($info.use_case)/$($info.framework)/${cacheKiB}k"
+        "build/board-test-packages/$($info.use_case)/$($info.framework)/$layout"
 } elseif (-not [IO.Path]::IsPathRooted($OutputDirectory)) {
     $OutputDirectory = Join-Path $repoRoot $OutputDirectory
 }
@@ -39,7 +41,8 @@ $axf = Join-Path $BuildDirectory "bin/mlek_$($info.use_case).axf"
 $objcopy = Join-Path $CompilerBin 'llvm-objcopy.exe'
 New-Item -ItemType Directory -Path (Join-Path $BuildDirectory 'package-validation') -Force |
     Out-Null
-foreach ($tag in @('boot', 'bram', 'ddr')) {
+$modelRegion = if ($qspiModel) { 'qspi' } else { 'ddr' }
+foreach ($tag in @('boot', 'bram', $modelRegion)) {
     $source = Join-Path $BuildDirectory "bin/sectors/$($info.use_case)/$tag.bin"
     if ((Get-Item -LiteralPath $source).Length -eq 0) { throw "Empty image: $tag" }
     $verification = Join-Path $BuildDirectory "package-validation/$tag.axf.bin"
@@ -52,14 +55,27 @@ foreach ($tag in @('boot', 'bram', 'ddr')) {
 Copy-Item -LiteralPath $axf -Destination (Join-Path $OutputDirectory 'debug')
 Copy-Item -LiteralPath (Join-Path $BuildDirectory "bin/mlek_$($info.use_case).map") `
     -Destination (Join-Path $OutputDirectory 'debug')
-Copy-Item -LiteralPath (Join-Path $BuildDirectory 'bin/sectors/images.txt') `
-    -Destination (Join-Path $OutputDirectory 'images.txt')
+$imagesConfig = Join-Path $BuildDirectory 'bin/sectors/images.txt'
+$imagesDestination = Join-Path $OutputDirectory 'images.txt'
+if ($qspiModel) {
+    Get-Content -LiteralPath $imagesConfig |
+        Set-Content -LiteralPath $imagesDestination -Encoding ascii
+    $qspiBinary = Join-Path $OutputDirectory 'SOFTWARE/qspi.bin'
+    if ((Get-FileHash -LiteralPath $qspiBinary).Hash.ToLowerInvariant() -ne $info.model_sha256) {
+        throw 'QSPI image differs from the model byte stream.'
+    }
+} else {
+    Copy-Item -LiteralPath $imagesConfig -Destination $imagesDestination
+}
 if ((Get-FileHash -LiteralPath $info.model_path).Hash.ToLowerInvariant() -ne $info.model_sha256) {
     throw 'Model changed after the firmware build; rebuild before packaging.'
 }
 Copy-Item -LiteralPath $info.model_path -Destination (Join-Path $OutputDirectory 'model')
+$modelDirectory = Split-Path $info.model_path
 foreach ($report in @([IO.Path]::ChangeExtension($info.model_path, '.json'),
-                     (Join-Path (Split-Path $info.model_path) 'compilation.json'))) {
+                     (Join-Path $modelDirectory 'compilation.json'),
+                     (Join-Path $modelDirectory 'vela_report.json'),
+                     (Join-Path $modelDirectory 'vela.ini'))) {
     if (Test-Path -LiteralPath $report) {
         Copy-Item -LiteralPath $report -Destination (Join-Path $OutputDirectory 'model')
     }
@@ -80,17 +96,36 @@ $info | Add-Member -NotePropertyName board_execution_tested -NotePropertyValue $
 $info | Add-Member -NotePropertyName binary_sections_verified -NotePropertyValue $true
 $info | ConvertTo-Json -Depth 6 | Set-Content `
     -LiteralPath (Join-Path $OutputDirectory 'manifest.json') -Encoding utf8
-$readme = @"
-# MPS4 SSE-320 FPGA — $($info.framework), ${cacheKiB} KiB
+$loading = if ($qspiModel) {
+    @"
+Program SOFTWARE/qspi.bin into the board QSPI Flash at the offset that the running
+FPGA image maps to secure CPU address 0x38000000. Use the programming method for
+that FPGA image. The supplied images.txt loads boot.bin and bram.bin.
 
-Use case: $($info.use_case). $($configuration.CMAKE_BUILD_TYPE),
-$($configuration.ETHOS_U_NPU_CONFIG_ID), $($configuration.ETHOS_U_NPU_MEMORY_MODE),
-PMU $($configuration.ETHOS_U_NPU_PMU_GROUP), TA $($configuration.TA_CONFIG_FILE).
-
+Copy SOFTWARE/boot.bin and bram.bin into the board's SOFTWARE directory.
+Copy images.txt into the active FPGA image directory (for example
+MB/HBI0376B/FI101 for revision B). Eject the drive before starting the board.
+"@
+} else {
+    @"
 Copy SOFTWARE/boot.bin, bram.bin and ddr.bin into the board's SOFTWARE directory.
 Copy images.txt into the active FPGA image directory (for example
 MB/HBI0376B/FI101 for revision B). Load addresses are 0x11000000, 0x12000000
 and 0x70000000. Eject the drive before starting the board.
+"@
+}
+$memoryLabel = if ($qspiModel) { 'QSPI' } else { "${cacheKiB} KiB" }
+$taLabel = if ($configuration.ETHOS_U_NPU_TIMING_ADAPTER_ENABLED -in @('ON', 'TRUE', '1')) {
+    $configuration.TA_CONFIG_FILE
+} else { 'off' }
+$readme = @"
+# MPS4 SSE-320 FPGA — $($info.framework), $memoryLabel
+
+Use case: $($info.use_case). $($configuration.CMAKE_BUILD_TYPE),
+$($configuration.ETHOS_U_NPU_CONFIG_ID), $($configuration.ETHOS_U_NPU_MEMORY_MODE),
+PMU $($configuration.ETHOS_U_NPU_PMU_GROUP), TA $taLabel.
+
+$loading
 
 debug contains the matching AXF and map. Release AXF follows the project's
 symbol-stripping settings. build-info.json records the exact configure/build

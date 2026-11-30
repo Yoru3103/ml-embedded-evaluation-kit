@@ -31,6 +31,56 @@ using QrCodeModel = arm::app::fwk::et::EtModel;
 #include <string>
 #include <vector>
 
+#if QRCODE_COMMAND_IN_SRAM
+#    include "ethosu_driver.h"
+
+#    include <cinttypes>
+#    include <cstring>
+
+extern "C" decltype(ethosu_invoke_v3) __real_ethosu_invoke_v3;
+
+extern "C" int __wrap_ethosu_invoke_v3(ethosu_driver* driver,
+                                       const void* payload,
+                                       int payloadSize,
+                                       uint64_t* baseAddresses,
+                                       const size_t* baseSizes,
+                                       int baseCount,
+                                       void* userArg)
+{
+    static uint8_t s_commandPayload[64 * 1024] ACTIVATION_BUF_ATTRIBUTE;
+    if (payloadSize <= 0 || static_cast<size_t>(payloadSize) > sizeof(s_commandPayload)) {
+        printf_err("Ethos-U command payload exceeds the SRAM staging buffer: %d bytes\n",
+                   payloadSize);
+        return -1;
+    }
+
+    std::memcpy(s_commandPayload, payload, static_cast<size_t>(payloadSize));
+    info("Ethos-U command payload staged in SRAM: %d bytes\n", payloadSize);
+    const int result = __real_ethosu_invoke_v3(
+        driver, s_commandPayload, payloadSize, baseAddresses, baseSizes, baseCount, userArg);
+    if (result == 0) {
+        // U85 BASE register offsets in 32-bit words. The driver logs faults before reset.
+        constexpr size_t kStatus    = 0x0004 / sizeof(uint32_t);
+        constexpr size_t kQread     = 0x0018 / sizeof(uint32_t);
+        constexpr size_t kQsize     = 0x0020 / sizeof(uint32_t);
+        constexpr size_t kQconfig   = 0x001C / sizeof(uint32_t);
+        constexpr size_t kRegionCfg = 0x003C / sizeof(uint32_t);
+        constexpr size_t kMemAttr0  = 0x0040 / sizeof(uint32_t);
+        const auto* registers       = reinterpret_cast<const volatile uint32_t*>(driver->dev.reg);
+        info("Ethos-U completion: STATUS=0x%08" PRIx32 " QREAD=%" PRIu32 " QSIZE=%" PRIu32 "\n",
+             registers[kStatus],
+             registers[kQread],
+             registers[kQsize]);
+        info("Ethos-U route: QCONFIG=0x%08" PRIx32 " REGIONCFG=0x%08" PRIx32
+             " MEM_ATTR_0=0x%08" PRIx32 "\n",
+             registers[kQconfig],
+             registers[kRegionCfg],
+             registers[kMemAttr0]);
+    }
+    return result;
+}
+#endif
+
 namespace arm::app {
 
 #if defined(MLEK_FWK_EXECUTORCH) && QRCODE_ET_METHOD_MEMORY_IN_DDR && \

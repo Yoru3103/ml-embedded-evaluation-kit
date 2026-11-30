@@ -5,7 +5,7 @@
  */
 #include "UseCaseHandler.hpp"
 #include "BufAttributes.hpp"
-#if defined(QRCODE_INPUT_SEMIHOST) || defined(QRCODE_INPUT_UART) || \
+#if defined(QRCODE_INPUT_SEMIHOST) || defined(QRCODE_INPUT_UART) || QRCODE_COMMAND_IN_SRAM || \
     defined(QRCODE_CONTRACT_HEADER)
 #    include "QrCodeImageRequest.hpp"
 #endif

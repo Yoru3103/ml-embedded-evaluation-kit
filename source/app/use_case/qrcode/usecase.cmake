@@ -61,6 +61,41 @@ USER_OPTION(${use_case}_DISPLAY_DOWNSCALE "LCD image downscale factor." 2 STRING
 USER_OPTION(${use_case}_ACTIVATION_BUF_SZ "Tensor arena size." 0x00400000 STRING)
 USER_OPTION(${use_case}_ET_METHOD_MEMORY_IN_DDR
     "Place ExecuTorch method memory in DDR." OFF BOOL)
+USER_OPTION(${use_case}_MODEL_IN_QSPI
+    "Place the TFLM model in the SSE-320 QSPI window." OFF BOOL)
+USER_OPTION(${use_case}_QSPI_COMMAND_IN_SRAM
+    "Stage the Ethos-U command payload in SRAM while retaining QSPI weights." OFF BOOL)
+USER_OPTION(${use_case}_QSPI_WEIGHTS_ON_SRAM_AXI
+    "Read QSPI weights through the Ethos-U85 SRAM AXI interface." OFF BOOL)
+USER_OPTION(${use_case}_DDR_WEIGHT_COMPARISON
+    "Place model weights in DDR and stage the Ethos-U command payload in SRAM." OFF BOOL)
+
+if (${use_case}_QSPI_COMMAND_IN_SRAM AND
+    NOT ${use_case}_MODEL_IN_QSPI AND NOT ${use_case}_DDR_WEIGHT_COMPARISON)
+    message(FATAL_ERROR "SRAM command staging requires a QSPI or DDR comparison build.")
+endif()
+if (${use_case}_QSPI_WEIGHTS_ON_SRAM_AXI AND
+    (NOT ${use_case}_MODEL_IN_QSPI OR NOT ETHOS_U_NPU_ID STREQUAL "U85"))
+    message(FATAL_ERROR "qrcode_QSPI_WEIGHTS_ON_SRAM_AXI requires the U85 QSPI model build.")
+endif()
+
+if (${use_case}_DDR_WEIGHT_COMPARISON AND
+    (${use_case}_MODEL_IN_QSPI OR NOT ETHOS_U_NPU_ID STREQUAL "U85"))
+    message(FATAL_ERROR "qrcode_DDR_WEIGHT_COMPARISON requires a U85 DDR model build.")
+endif()
+
+if ((${use_case}_MODEL_IN_QSPI OR ${use_case}_DDR_WEIGHT_COMPARISON) AND
+    (NOT USE_CASE_BUILD STREQUAL "qrcode" OR NOT TARGET_PLATFORM STREQUAL "mps4" OR
+     NOT TARGET_SUBSYSTEM STREQUAL "sse-320" OR NOT LINKER_SCRIPT_SUFFIX STREQUAL ".llvm.ld" OR
+     NOT ML_FRAMEWORK STREQUAL ML_FRAMEWORK_TFLM OR NOT ETHOS_U_NPU_ENABLED OR
+     NOT ETHOS_U_NPU_MEMORY_MODE STREQUAL "Shared_Sram" OR
+     NOT ${use_case}_INPUT_MODE STREQUAL "STATIC" OR MPS4_DISPLAY_ENABLED OR
+     LINKER_SCRIPT_OVERRIDE_PATH))
+    message(FATAL_ERROR
+        "QR memory comparison requires the ATFE SSE-320 qrcode-only TFLM Shared_Sram build "
+        "with static input, display disabled and the default linker script.")
+endif()
+
 USER_OPTION(${use_case}_MODEL_PATH "Grayscale QR-code TFLite or PTE model."
     ${DEFAULT_MODEL_PATH} FILEPATH)
 if (${use_case}_PERF_ONLY)
@@ -131,8 +166,13 @@ if (COMMAND generate_pte_ops_lib AND
     endif()
 endif()
 
+set(stage_command_in_sram 0)
+if (${use_case}_QSPI_COMMAND_IN_SRAM OR ${use_case}_DDR_WEIGHT_COMPARISON)
+    set(stage_command_in_sram 1)
+endif()
 set(${use_case}_COMPILE_DEFS
     ${${use_case}_COMPILE_DEFS}
+    "QRCODE_COMMAND_IN_SRAM=${stage_command_in_sram}"
     "QRCODE_ET_METHOD_MEMORY_IN_DDR=$<BOOL:${${use_case}_ET_METHOD_MEMORY_IN_DDR}>"
     "QRCODE_MAX_DETECTIONS=${${use_case}_MAX_DETECTIONS}"
     "QRCODE_SCORE_THRESHOLD=${${use_case}_SCORE_THRESHOLD}F"
