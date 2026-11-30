@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1500" height="650" viewBox="0 0 1500 650" role="img">
+<!-- SPDX-FileCopyrightText: Copyright 2026 Arm Limited and/or its affiliates &lt;open-source-office@arm.com&gt; -->
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<title>部署链：前端不同，最终都生成 U85 的整数执行任务</title>
+<rect width="1500" height="650" fill="#f8fafc"/>
+<text x="42" y="60" font-family="Microsoft YaHei, sans-serif" font-size="33" fill="#0f172a" font-weight="700">部署链：前端不同，最终都生成 U85 的整数执行任务</text>
+<text x="42" y="104" font-family="Microsoft YaHei, sans-serif" font-size="22" fill="#475569" font-weight="400">从模型表达、量化图到硬件命令；两条路线分别保留自己的运行时结构。</text>
+<rect x="42" y="150" width="1416" height="90" rx="12" fill="#f1f5f9" stroke="#475569" stroke-width="2"/>
+<text x="56" y="189" font-family="Microsoft YaHei, sans-serif" font-size="25" fill="#475569" font-weight="700">共同起点：浮点网络 → 模型适配与等价改写</text>
+<rect x="42" y="290" width="320" height="125" rx="12" fill="#e0f2fe" stroke="#0369a1" stroke-width="2"/>
+<text x="56" y="329" font-family="Microsoft YaHei, sans-serif" font-size="25" fill="#0369a1" font-weight="700">TF / LiteRT</text>
+<text x="56" y="371" font-family="Microsoft YaHei, sans-serif" font-size="22" fill="#0f172a" font-weight="400">模型转换</text>
+<rect x="407" y="290" width="320" height="125" rx="12" fill="#e0f2fe" stroke="#0369a1" stroke-width="2"/>
+<text x="421" y="329" font-family="Microsoft YaHei, sans-serif" font-size="25" fill="#0369a1" font-weight="700">TFLite INT8</text>
+<text x="421" y="371" font-family="Microsoft YaHei, sans-serif" font-size="22" fill="#0f172a" font-weight="400">校准与整数图</text>
+<polyline points="362,350 402,350" fill="none" stroke="#64748b" stroke-width="3"/>
+<polygon points="402,350 390.2941876694152,355.654551943446 390.2941876694152,344.345448056554" fill="#64748b"/>
+<rect x="772" y="290" width="320" height="125" rx="12" fill="#e0f2fe" stroke="#0369a1" stroke-width="2"/>
+<text x="786" y="329" font-family="Microsoft YaHei, sans-serif" font-size="25" fill="#0369a1" font-weight="700">Vela</text>
+<text x="786" y="371" font-family="Microsoft YaHei, sans-serif" font-size="22" fill="#0f172a" font-weight="400">分块与命令流</text>
+<polyline points="727,350 767,350" fill="none" stroke="#64748b" stroke-width="3"/>
+<polygon points="767,350 755.2941876694152,355.654551943446 755.2941876694152,344.345448056554" fill="#64748b"/>
+<rect x="1137" y="290" width="320" height="125" rx="12" fill="#e0f2fe" stroke="#0369a1" stroke-width="2"/>
+<text x="1151" y="329" font-family="Microsoft YaHei, sans-serif" font-size="25" fill="#0369a1" font-weight="700">TFLM</text>
+<text x="1151" y="371" font-family="Microsoft YaHei, sans-serif" font-size="22" fill="#0f172a" font-weight="400">NPU 自定义算子</text>
+<text x="1151" y="405.1" font-family="Microsoft YaHei, sans-serif" font-size="22" fill="#0f172a" font-weight="400">+ CPU 算子</text>
+<polyline points="1092,350 1132,350" fill="none" stroke="#64748b" stroke-width="3"/>
+<polygon points="1132,350 1120.2941876694151,355.654551943446 1120.2941876694151,344.345448056554" fill="#64748b"/>
+<rect x="42" y="450" width="320" height="125" rx="12" fill="#ccfbf1" stroke="#0f766e" stroke-width="2"/>
+<text x="56" y="489" font-family="Microsoft YaHei, sans-serif" font-size="25" fill="#0f766e" font-weight="700">torch.export</text>
+<text x="56" y="531" font-family="Microsoft YaHei, sans-serif" font-size="22" fill="#0f172a" font-weight="400">ATen 导出图</text>
+<rect x="407" y="450" width="320" height="125" rx="12" fill="#ccfbf1" stroke="#0f766e" stroke-width="2"/>
+<text x="421" y="489" font-family="Microsoft YaHei, sans-serif" font-size="25" fill="#0f766e" font-weight="700">PT2E</text>
+<text x="421" y="531" font-family="Microsoft YaHei, sans-serif" font-size="22" fill="#0f172a" font-weight="400">观察器 / Q-DQ</text>
+<polyline points="362,510 402,510" fill="none" stroke="#64748b" stroke-width="3"/>
+<polygon points="402,510 390.2941876694152,515.654551943446 390.2941876694152,504.345448056554" fill="#64748b"/>
+<rect x="772" y="450" width="320" height="125" rx="12" fill="#ccfbf1" stroke="#0f766e" stroke-width="2"/>
+<text x="786" y="489" font-family="Microsoft YaHei, sans-serif" font-size="25" fill="#0f766e" font-weight="700">Arm + Vela</text>
+<text x="786" y="531" font-family="Microsoft YaHei, sans-serif" font-size="22" fill="#0f172a" font-weight="400">Edge → TOSA</text>
+<text x="786" y="565.1" font-family="Microsoft YaHei, sans-serif" font-size="22" fill="#0f172a" font-weight="400">→ 编码与调度</text>
+<polyline points="727,510 767,510" fill="none" stroke="#64748b" stroke-width="3"/>
+<polygon points="767,510 755.2941876694152,515.654551943446 755.2941876694152,504.345448056554" fill="#64748b"/>
+<rect x="1137" y="450" width="320" height="125" rx="12" fill="#ccfbf1" stroke="#0f766e" stroke-width="2"/>
+<text x="1151" y="489" font-family="Microsoft YaHei, sans-serif" font-size="25" fill="#0f766e" font-weight="700">PTE</text>
+<text x="1151" y="531" font-family="Microsoft YaHei, sans-serif" font-size="22" fill="#0f172a" font-weight="400">delegate + CPU</text>
+<text x="1151" y="565.1" font-family="Microsoft YaHei, sans-serif" font-size="22" fill="#0f172a" font-weight="400">+ 持久状态</text>
+<polyline points="1092,510 1132,510" fill="none" stroke="#64748b" stroke-width="3"/>
+<polygon points="1132,510 1120.2941876694151,515.654551943446 1120.2941876694151,504.345448056554" fill="#64748b"/>
+</svg>

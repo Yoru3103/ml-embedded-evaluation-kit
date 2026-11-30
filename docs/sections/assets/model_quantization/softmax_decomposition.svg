@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1500" height="620" viewBox="0 0 1500 620" role="img">
+<!-- SPDX-FileCopyrightText: Copyright 2026 Arm Limited and/or its affiliates &lt;open-source-office@arm.com&gt; -->
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<title>Softmax：减最大值 → 指数 → 归一化</title>
+<rect width="1500" height="620" fill="#f8fafc"/>
+<text x="42" y="60" font-family="Microsoft YaHei, sans-serif" font-size="33" fill="#0f172a" font-weight="700">Softmax：减最大值 → 指数 → 归一化</text>
+<text x="42" y="104" font-family="Microsoft YaHei, sans-serif" font-size="22" fill="#475569" font-weight="400">减去公共最大值保持归一化结果，同时让 exp 的有效范围更集中。</text>
+<rect x="42" y="180" width="270" height="130" rx="12" fill="#ccfbf1" stroke="#0f766e" stroke-width="2"/>
+<text x="56" y="219" font-family="Microsoft YaHei, sans-serif" font-size="25" fill="#0f766e" font-weight="700">行分数 z</text>
+<text x="56" y="261" font-family="Microsoft YaHei, sans-serif" font-size="22" fill="#0f172a" font-weight="400">原始 scores</text>
+<rect x="335" y="180" width="270" height="130" rx="12" fill="#ccfbf1" stroke="#0f766e" stroke-width="2"/>
+<text x="349" y="219" font-family="Microsoft YaHei, sans-serif" font-size="25" fill="#0f766e" font-weight="700">减最大值</text>
+<text x="349" y="261" font-family="Microsoft YaHei, sans-serif" font-size="22" fill="#0f172a" font-weight="400">z − max(z)</text>
+<rect x="628" y="180" width="270" height="130" rx="12" fill="#ccfbf1" stroke="#0f766e" stroke-width="2"/>
+<text x="642" y="219" font-family="Microsoft YaHei, sans-serif" font-size="25" fill="#0f766e" font-weight="700">指数近似</text>
+<text x="642" y="261" font-family="Microsoft YaHei, sans-serif" font-size="22" fill="#0f172a" font-weight="400">e = exp(z − max)</text>
+<rect x="1135" y="180" width="270" height="130" rx="12" fill="#ccfbf1" stroke="#0f766e" stroke-width="2"/>
+<text x="1149" y="219" font-family="Microsoft YaHei, sans-serif" font-size="25" fill="#0f766e" font-weight="700">逐元素乘</text>
+<text x="1149" y="261" font-family="Microsoft YaHei, sans-serif" font-size="22" fill="#0f172a" font-weight="400">p = e × reciprocal</text>
+<polyline points="312,245 330,245" fill="none" stroke="#64748b" stroke-width="3"/>
+<polygon points="330,245 318.2941876694152,250.654551943446 318.2941876694152,239.345448056554" fill="#64748b"/>
+<polyline points="605,245 623,245" fill="none" stroke="#64748b" stroke-width="3"/>
+<polygon points="623,245 611.2941876694152,250.654551943446 611.2941876694152,239.345448056554" fill="#64748b"/>
+<polyline points="898,245 1130,245" fill="none" stroke="#64748b" stroke-width="3"/>
+<polygon points="1130,245 1118.2941876694151,250.654551943446 1118.2941876694151,239.345448056554" fill="#64748b"/>
+<rect x="600" y="385" width="350" height="115" rx="12" fill="#e0f2fe" stroke="#0369a1" stroke-width="2"/>
+<text x="614" y="424" font-family="Microsoft YaHei, sans-serif" font-size="25" fill="#0369a1" font-weight="700">行求和</text>
+<text x="614" y="466" font-family="Microsoft YaHei, sans-serif" font-size="22" fill="#0f172a" font-weight="400">s = sum(e)</text>
+<rect x="1030" y="385" width="375" height="115" rx="12" fill="#ede9fe" stroke="#6d28d9" stroke-width="2"/>
+<text x="1044" y="424" font-family="Microsoft YaHei, sans-serif" font-size="25" fill="#6d28d9" font-weight="700">倒数</text>
+<text x="1044" y="466" font-family="Microsoft YaHei, sans-serif" font-size="22" fill="#0f172a" font-weight="400">reciprocal = 1 / s</text>
+<polyline points="770,310 770,380" fill="none" stroke="#64748b" stroke-width="3"/>
+<polygon points="770,380 764.345448056554,368.2941876694152 775.654551943446,368.2941876694152" fill="#64748b"/>
+<polyline points="950,440 1025,440" fill="none" stroke="#64748b" stroke-width="3"/>
+<polygon points="1025,440 1013.2941876694152,445.654551943446 1013.2941876694152,434.345448056554" fill="#64748b"/>
+<polyline points="1265,385 1265,315" fill="none" stroke="#64748b" stroke-width="3"/>
+<polygon points="1265,315 1270.654551943446,326.7058123305848 1259.345448056554,326.7058123305848" fill="#64748b"/>
+<rect x="42" y="532" width="1416" height="58" rx="12" fill="#e2e8f0" stroke="#cbd5e1" stroke-width="2"/>
+<text x="60" y="566" font-family="Microsoft YaHei, sans-serif" font-size="22" fill="#0f172a" font-weight="400">后端可用归约或矩阵运算承接求和；指数与倒数的整数近似需连同量化尺度一起看。</text>
+</svg>

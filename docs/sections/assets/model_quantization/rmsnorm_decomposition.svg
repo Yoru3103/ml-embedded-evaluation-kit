@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1500" height="460" viewBox="0 0 1500 460" role="img">
+<!-- SPDX-FileCopyrightText: Copyright 2026 Arm Limited and/or its affiliates &lt;open-source-office@arm.com&gt; -->
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<title>RMSNorm：平方、归约、查表与缩放相连</title>
+<rect width="1500" height="460" fill="#f8fafc"/>
+<text x="42" y="60" font-family="Microsoft YaHei, sans-serif" font-size="33" fill="#0f172a" font-weight="700">RMSNorm：平方、归约、查表与缩放相连</text>
+<text x="42" y="104" font-family="Microsoft YaHei, sans-serif" font-size="22" fill="#475569" font-weight="400">低值区的输入扰动会被 rsqrt 更明显地放大。</text>
+<rect x="42.0" y="167" width="249.6" height="150" rx="12" fill="#e0f2fe" stroke="#0369a1" stroke-width="2"/>
+<text x="56.0" y="206" font-family="Microsoft YaHei, sans-serif" font-size="25" fill="#0369a1" font-weight="700">平方</text>
+<text x="56.0" y="248" font-family="Microsoft YaHei, sans-serif" font-size="22" fill="#0f172a" font-weight="400">x → x²</text>
+<rect x="333.6" y="167" width="249.6" height="150" rx="12" fill="#ccfbf1" stroke="#0f766e" stroke-width="2"/>
+<text x="347.6" y="206" font-family="Microsoft YaHei, sans-serif" font-size="25" fill="#0f766e" font-weight="700">均值</text>
+<text x="347.6" y="248" font-family="Microsoft YaHei, sans-serif" font-size="22" fill="#0f172a" font-weight="400">sum(x²) / d</text>
+<polyline points="291.6,241 328.6,241" fill="none" stroke="#64748b" stroke-width="3"/>
+<polygon points="328.6,241 316.8941876694152,246.654551943446 316.8941876694152,235.345448056554" fill="#64748b"/>
+<rect x="625.2" y="167" width="249.6" height="150" rx="12" fill="#e0f2fe" stroke="#0369a1" stroke-width="2"/>
+<text x="639.2" y="206" font-family="Microsoft YaHei, sans-serif" font-size="25" fill="#0369a1" font-weight="700">稳定项</text>
+<text x="639.2" y="248" font-family="Microsoft YaHei, sans-serif" font-size="22" fill="#0f172a" font-weight="400">t = mean + ε</text>
+<polyline points="583.2,241 620.2,241" fill="none" stroke="#64748b" stroke-width="3"/>
+<polygon points="620.2,241 608.4941876694153,246.654551943446 608.4941876694153,235.345448056554" fill="#64748b"/>
+<rect x="916.8000000000001" y="167" width="249.6" height="150" rx="12" fill="#ccfbf1" stroke="#0f766e" stroke-width="2"/>
+<text x="930.8000000000001" y="206" font-family="Microsoft YaHei, sans-serif" font-size="25" fill="#0f766e" font-weight="700">倒平方根</text>
+<text x="930.8000000000001" y="248" font-family="Microsoft YaHei, sans-serif" font-size="22" fill="#0f172a" font-weight="400">rsqrt(t) / TABLE</text>
+<polyline points="874.8000000000001,241 911.8000000000001,241" fill="none" stroke="#64748b" stroke-width="3"/>
+<polygon points="911.8000000000001,241 900.0941876694153,246.654551943446 900.0941876694153,235.345448056554" fill="#64748b"/>
+<rect x="1208.4" y="167" width="249.6" height="150" rx="12" fill="#e0f2fe" stroke="#0369a1" stroke-width="2"/>
+<text x="1222.4" y="206" font-family="Microsoft YaHei, sans-serif" font-size="25" fill="#0369a1" font-weight="700">输出</text>
+<text x="1222.4" y="248" font-family="Microsoft YaHei, sans-serif" font-size="22" fill="#0f172a" font-weight="400">γ · x · rsqrt(t)</text>
+<polyline points="1166.4,241 1203.4,241" fill="none" stroke="#64748b" stroke-width="3"/>
+<polygon points="1203.4,241 1191.6941876694152,246.654551943446 1191.6941876694152,235.345448056554" fill="#64748b"/>
+<rect x="42" y="372" width="1416" height="58" rx="12" fill="#e2e8f0" stroke="#cbd5e1" stroke-width="2"/>
+<text x="60" y="406" font-family="Microsoft YaHei, sans-serif" font-size="22" fill="#0f172a" font-weight="400">Pico-face 的均值可由固定 1/d 的 Linear 承接；MiniMind 重点细化 rsqrt 的低值区采样。</text>
+</svg>

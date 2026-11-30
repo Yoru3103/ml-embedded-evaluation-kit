@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="630" viewBox="0 0 1120 630" role="img" aria-labelledby="title desc">
+  <!-- SPDX-FileCopyrightText: Copyright 2026 Arm Limited and/or its affiliates &lt;open-source-office@arm.com&gt; -->
+  <!-- SPDX-License-Identifier: Apache-2.0 -->
+  <title id="title">共享量化尺度如何丢失概率信号</title>
+  <desc id="desc">坐标范围零到三百二十和概率范围零到一共享八位尺度，步长约一点二五五。拆分后概率步长约零点零零三九二。</desc>
+  <defs>
+    <pattern id="ticks" width="8.4" height="30" patternUnits="userSpaceOnUse"><path d="M0 0V20" stroke="#0e7490" stroke-width="1.2"/></pattern>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#64748b"/></marker>
+  </defs>
+  <rect width="1120" height="630" rx="16" fill="#f8fafc"/>
+  <g font-family="Microsoft YaHei, Segoe UI, sans-serif" fill="#0f172a">
+    <text x="44" y="49" font-size="25" font-weight="700">同一组整数格点，应该服务于同一数量级的信号</text>
+    <text x="44" y="82" font-size="16" fill="#475569">原理示意：8 位仿射量化使用 255 个间隔；此处采用理想范围，非某个模型的实测 qparams。</text>
+    <text x="44" y="132" font-size="19" font-weight="700">① 坐标 [0,320] 与概率 [0,1] 共享尺度</text>
+    <text x="44" y="162" font-size="17" fill="#b45309">步长约 1.255：概率整个范围还不到一个间隔</text>
+    <rect x="130" y="190" width="168" height="38" rx="5" fill="#fef3c7"/>
+    <path d="M130 216H970" stroke="#64748b" stroke-width="2"/>
+    <path d="M130 201V230M341 201V230M552 201V230M763 201V230M974 201V230" stroke="#b45309" stroke-width="3"/>
+    <g font-size="15" fill="#475569"><text x="124" y="256">0</text><text x="316" y="256">1.255</text><text x="527" y="256">2.510</text><text x="738" y="256">3.765</text><text x="956" y="256">5.02</text></g>
+    <text x="140" y="190" font-size="15" fill="#92400e">概率 [0,1]</text>
+    <text x="711" y="187" font-size="14" fill="#64748b">仅放大坐标系起始部分</text>
+    <text x="44" y="318" font-size="19" font-weight="700">② 在概率自己的 [0,1] 中看共享刻度</text>
+    <path d="M130 351H970" stroke="#cbd5e1" stroke-width="2"/>
+    <circle cx="130" cy="351" r="5" fill="#b45309"/>
+    <path d="M143 351H950" stroke="#b45309" stroke-dasharray="6 6" marker-end="url(#arrow)"/>
+    <text x="375" y="340" font-size="17" fill="#92400e">下一个格点 1.255 已在区间之外</text>
+    <text x="124" y="382" font-size="15">0</text><text x="964" y="382" font-size="15">1</text>
+    <text x="44" y="438" font-size="19" font-weight="700">③ 拆输出：概率独立使用 [0,1] 的尺度</text>
+    <rect x="130" y="462" width="840" height="30" fill="url(#ticks)"/>
+    <path d="M130 482H970" stroke="#0e7490" stroke-width="2"/>
+    <text x="124" y="515" font-size="15">0</text><text x="964" y="515" font-size="15">1</text>
+    <text x="250" y="548" font-size="18" fill="#0e7490">步长约 0.00392：同样的概率范围可以使用 255 个间隔</text>
+    <text x="44" y="598" font-size="16" fill="#475569">对应实践：YOLO 拆分 boxes / confidence / keypoint XY / keypoint scores。</text>
+  </g>
+</svg>

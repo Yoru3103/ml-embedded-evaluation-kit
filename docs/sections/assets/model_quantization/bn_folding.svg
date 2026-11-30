@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1500" height="525" viewBox="0 0 1500 525" role="img">
+<!-- SPDX-FileCopyrightText: Copyright 2026 Arm Limited and/or its affiliates &lt;open-source-office@arm.com&gt; -->
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<title>Conv + BatchNorm：固定统计量可以折进参数</title>
+<rect width="1500" height="525" fill="#f8fafc"/>
+<text x="42" y="60" font-family="Microsoft YaHei, sans-serif" font-size="33" fill="#0f172a" font-weight="700">Conv + BatchNorm：固定统计量可以折进参数</text>
+<text x="42" y="104" font-family="Microsoft YaHei, sans-serif" font-size="22" fill="#475569" font-weight="400">推理时 μ、σ²、γ、β 固定，令 a = γ / √(σ²+ε)。</text>
+<rect x="42" y="165" width="650" height="220" rx="12" fill="#fef3c7" stroke="#92400e" stroke-width="2"/>
+<text x="56" y="204" font-family="Microsoft YaHei, sans-serif" font-size="25" fill="#92400e" font-weight="700">原始计算</text>
+<text x="56" y="246" font-family="Microsoft YaHei, sans-serif" font-size="22" fill="#0f172a" font-weight="400">u = W·x + b</text>
+<text x="56" y="280.1" font-family="Microsoft YaHei, sans-serif" font-size="22" fill="#0f172a" font-weight="400">BN(u) = a·(u−μ) + β</text>
+<text x="56" y="314.20000000000005" font-family="Microsoft YaHei, sans-serif" font-size="22" fill="#0f172a" font-weight="400">卷积与标准化分开表达</text>
+<rect x="808" y="165" width="650" height="220" rx="12" fill="#ccfbf1" stroke="#0f766e" stroke-width="2"/>
+<text x="822" y="204" font-family="Microsoft YaHei, sans-serif" font-size="25" fill="#0f766e" font-weight="700">折叠后的卷积</text>
+<text x="822" y="246" font-family="Microsoft YaHei, sans-serif" font-size="22" fill="#0f172a" font-weight="400">W′ = a·W</text>
+<text x="822" y="280.1" font-family="Microsoft YaHei, sans-serif" font-size="22" fill="#0f172a" font-weight="400">b′ = a·(b−μ) + β</text>
+<text x="822" y="314.20000000000005" font-family="Microsoft YaHei, sans-serif" font-size="22" fill="#0f172a" font-weight="400">y = W′·x + b′</text>
+<polyline points="705,270 795,270" fill="none" stroke="#64748b" stroke-width="3"/>
+<polygon points="795,270 783.2941876694152,275.654551943446 783.2941876694152,264.345448056554" fill="#64748b"/>
+<rect x="42" y="437" width="1416" height="58" rx="12" fill="#e2e8f0" stroke="#cbd5e1" stroke-width="2"/>
+<text x="60" y="471" font-family="Microsoft YaHei, sans-serif" font-size="22" fill="#0f172a" font-weight="400">输出数学关系保持；量化时观察 folding 后的权重和激活范围。</text>
+</svg>

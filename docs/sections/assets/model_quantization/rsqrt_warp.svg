@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="680" viewBox="0 0 1120 680" role="img" aria-labelledby="title desc">
+  <!-- SPDX-FileCopyrightText: Copyright 2026 Arm Limited and/or its affiliates &lt;open-source-office@arm.com&gt; -->
+  <!-- SPDX-License-Identifier: Apache-2.0 -->
+  <title id="title">rsqrt 输入 warp 将更多查表区间分配给低值区</title>
+  <desc id="desc">示意中物理范围的前百分之十占用查表坐标的前百分之八十。输入映射和反映射构造的新函数表相配合。</desc>
+  <defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#64748b"/></marker></defs>
+  <rect width="1120" height="680" rx="16" fill="#f8fafc"/>
+  <g font-family="Microsoft YaHei, Segoe UI, sans-serif" fill="#0f172a">
+    <text x="44" y="48" font-size="25" font-weight="700">有限的 LUT 区间，优先分给曲率大、误差敏感的低值区</text>
+    <text x="44" y="82" font-size="16" fill="#475569">原理示意：L/H = 10%，α = 80%；实际 MiniMind 对 17 个节点分别取参数。</text>
+    <text x="44" y="133" font-size="18" font-weight="700">物理输入 t：原始范围</text>
+    <rect x="130" y="154" width="84" height="48" rx="3" fill="#0e7490"/>
+    <rect x="214" y="154" width="756" height="48" rx="3" fill="#e2e8f0"/>
+    <text x="124" y="230" font-size="16">0</text><text x="201" y="230" font-size="16">L</text><text x="963" y="230" font-size="16">H</text>
+    <text x="143" y="184" font-size="15" fill="white">低值</text>
+    <text x="482" y="184" font-size="16" fill="#475569">保留较大输入的覆盖范围</text>
+    <path d="M130 248L130 338M214 248L802 338M970 248L970 338" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+    <text x="440" y="289" font-size="19" fill="#0e7490">分段映射 v = w(t)</text>
+    <text x="44" y="329" font-size="18" font-weight="700">LUT 坐标 v：映射后</text>
+    <rect x="130" y="350" width="672" height="48" rx="3" fill="#0e7490"/>
+    <rect x="802" y="350" width="168" height="48" rx="3" fill="#e2e8f0"/>
+    <g stroke="white" stroke-width="1.5"><path d="M172 350V398M214 350V398M256 350V398M298 350V398M340 350V398M382 350V398M424 350V398M466 350V398M508 350V398M550 350V398M592 350V398M634 350V398M676 350V398M718 350V398M760 350V398"/></g>
+    <g stroke="#94a3b8" stroke-width="1.5"><path d="M844 350V398M886 350V398M928 350V398"/></g>
+    <text x="124" y="429" font-size="16">0</text><text x="787" y="429" font-size="16">α</text><text x="964" y="429" font-size="16">1</text>
+    <text x="275" y="465" font-size="18" fill="#0e7490">80% 区间表达原物理范围的前 10%</text>
+    <rect x="44" y="502" width="1032" height="120" rx="10" fill="#e0f2fe"/>
+    <text x="66" y="537" font-size="19" font-weight="700">输入与函数表必须一起改</text>
+    <text x="66" y="572" font-size="19">v = w(t)　　新表 g(v) = rsqrt(w⁻¹(v))　　于是 g(w(t)) = rsqrt(t)</text>
+    <text x="66" y="600" font-size="15" fill="#475569">连续数学关系保持；整数映射、线性插值及输出量化分别引入近似。</text>
+    <text x="44" y="655" font-size="16" fill="#475569">低值区：rsqrt 的相对误差约为 -δt/(2t)，相同输入误差会被更明显地放大。</text>
+  </g>
+</svg>

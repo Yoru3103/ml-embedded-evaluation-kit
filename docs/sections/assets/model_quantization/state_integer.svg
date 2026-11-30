@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1500" height="460" viewBox="0 0 1500 460" role="img">
+<!-- SPDX-FileCopyrightText: Copyright 2026 Arm Limited and/or its affiliates &lt;open-source-office@arm.com&gt; -->
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<title>整数状态直通：在表示一致的边界复用缓存</title>
+<rect width="1500" height="460" fill="#f8fafc"/>
+<text x="42" y="60" font-family="Microsoft YaHei, sans-serif" font-size="33" fill="#0f172a" font-weight="700">整数状态直通：在表示一致的边界复用缓存</text>
+<text x="42" y="104" font-family="Microsoft YaHei, sans-serif" font-size="22" fill="#475569" font-weight="400">dtype、布局、scale、zero-point 与码域共同决定能否直通。</text>
+<rect x="42.0" y="167" width="322.5" height="150" rx="12" fill="#e0f2fe" stroke="#0369a1" stroke-width="2"/>
+<text x="56.0" y="206" font-family="Microsoft YaHei, sans-serif" font-size="25" fill="#0369a1" font-weight="700">第 t 次 NPU</text>
+<text x="56.0" y="248" font-family="Microsoft YaHei, sans-serif" font-size="22" fill="#0f172a" font-weight="400">更新 INT8 / INT16</text>
+<rect x="406.5" y="167" width="322.5" height="150" rx="12" fill="#ccfbf1" stroke="#0f766e" stroke-width="2"/>
+<text x="420.5" y="206" font-family="Microsoft YaHei, sans-serif" font-size="25" fill="#0f766e" font-weight="700">整数持久状态</text>
+<text x="420.5" y="248" font-family="Microsoft YaHei, sans-serif" font-size="22" fill="#0f172a" font-weight="400">直接保存量化码</text>
+<polyline points="364.5,241 401.5,241" fill="none" stroke="#64748b" stroke-width="3"/>
+<polygon points="401.5,241 389.7941876694152,246.654551943446 389.7941876694152,235.345448056554" fill="#64748b"/>
+<rect x="771.0" y="167" width="322.5" height="150" rx="12" fill="#e0f2fe" stroke="#0369a1" stroke-width="2"/>
+<text x="785.0" y="206" font-family="Microsoft YaHei, sans-serif" font-size="25" fill="#0369a1" font-weight="700">边界数值规则</text>
+<text x="785.0" y="248" font-family="Microsoft YaHei, sans-serif" font-size="22" fill="#0f172a" font-weight="400">必要 clamp / rescale</text>
+<polyline points="729.0,241 766.0,241" fill="none" stroke="#64748b" stroke-width="3"/>
+<polygon points="766.0,241 754.2941876694152,246.654551943446 754.2941876694152,235.345448056554" fill="#64748b"/>
+<rect x="1135.5" y="167" width="322.5" height="150" rx="12" fill="#ccfbf1" stroke="#0f766e" stroke-width="2"/>
+<text x="1149.5" y="206" font-family="Microsoft YaHei, sans-serif" font-size="25" fill="#0f766e" font-weight="700">第 t+1 次 NPU</text>
+<text x="1149.5" y="248" font-family="Microsoft YaHei, sans-serif" font-size="22" fill="#0f172a" font-weight="400">消费整数状态</text>
+<polyline points="1093.5,241 1130.5,241" fill="none" stroke="#64748b" stroke-width="3"/>
+<polygon points="1130.5,241 1118.7941876694151,246.654551943446 1118.7941876694151,235.345448056554" fill="#64748b"/>
+<rect x="42" y="372" width="1416" height="58" rx="12" fill="#e2e8f0" stroke="#cbd5e1" stroke-width="2"/>
+<text x="60" y="406" font-family="Microsoft YaHei, sans-serif" font-size="22" fill="#0f172a" font-weight="400">同尺度直通减少 Q/DQ；码域不一致时仍需保留对应的 clamp。</text>
+</svg>

@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1500" height="525" viewBox="0 0 1500 525" role="img">
+<!-- SPDX-FileCopyrightText: Copyright 2026 Arm Limited and/or its affiliates &lt;open-source-office@arm.com&gt; -->
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<title>量化粒度：按输出通道给权重分配刻度</title>
+<rect width="1500" height="525" fill="#f8fafc"/>
+<text x="42" y="60" font-family="Microsoft YaHei, sans-serif" font-size="33" fill="#0f172a" font-weight="700">量化粒度：按输出通道给权重分配刻度</text>
+<text x="42" y="104" font-family="Microsoft YaHei, sans-serif" font-size="22" fill="#475569" font-weight="400">Linear 权重按 [out, in] 排列时，每行对应一个输出特征。</text>
+<rect x="42" y="165" width="650" height="220" rx="12" fill="#fef3c7" stroke="#92400e" stroke-width="2"/>
+<text x="56" y="204" font-family="Microsoft YaHei, sans-serif" font-size="25" fill="#92400e" font-weight="700">整张权重共用尺度</text>
+<text x="56" y="246" font-family="Microsoft YaHei, sans-serif" font-size="22" fill="#0f172a" font-weight="400">行 1：范围大 ━━━━━━━━━</text>
+<text x="56" y="280.1" font-family="Microsoft YaHei, sans-serif" font-size="22" fill="#0f172a" font-weight="400">行 2：范围小 ━━</text>
+<text x="56" y="314.20000000000005" font-family="Microsoft YaHei, sans-serif" font-size="22" fill="#0f172a" font-weight="400">行 3：范围中 ━━━━━</text>
+<text x="56" y="348.30000000000007" font-family="Microsoft YaHei, sans-serif" font-size="22" fill="#0f172a" font-weight="400">小范围行只能用少量格点</text>
+<rect x="808" y="165" width="650" height="220" rx="12" fill="#ccfbf1" stroke="#0f766e" stroke-width="2"/>
+<text x="822" y="204" font-family="Microsoft YaHei, sans-serif" font-size="25" fill="#0f766e" font-weight="700">每行 / 输出通道独立尺度</text>
+<text x="822" y="246" font-family="Microsoft YaHei, sans-serif" font-size="22" fill="#0f172a" font-weight="400">行 1：s₁ → 独立利用码域</text>
+<text x="822" y="280.1" font-family="Microsoft YaHei, sans-serif" font-size="22" fill="#0f172a" font-weight="400">行 2：s₂ → 独立利用码域</text>
+<text x="822" y="314.20000000000005" font-family="Microsoft YaHei, sans-serif" font-size="22" fill="#0f172a" font-weight="400">行 3：s₃ → 独立利用码域</text>
+<text x="822" y="348.30000000000007" font-family="Microsoft YaHei, sans-serif" font-size="22" fill="#0f172a" font-weight="400">输出重缩放承接各通道尺度</text>
+<polyline points="705,270 795,270" fill="none" stroke="#64748b" stroke-width="3"/>
+<polygon points="795,270 783.2941876694152,275.654551943446 783.2941876694152,264.345448056554" fill="#64748b"/>
+<rect x="42" y="437" width="1416" height="58" rx="12" fill="#e2e8f0" stroke="#cbd5e1" stroke-width="2"/>
+<text x="60" y="471" font-family="Microsoft YaHei, sans-serif" font-size="22" fill="#0f172a" font-weight="400">权重 per-channel 处理权重的范围差异；激活通道失衡还需单独处理。</text>
+</svg>

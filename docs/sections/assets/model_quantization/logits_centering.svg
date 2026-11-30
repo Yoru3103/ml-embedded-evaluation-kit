@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1500" height="525" viewBox="0 0 1500 525" role="img">
+<!-- SPDX-FileCopyrightText: Copyright 2026 Arm Limited and/or its affiliates &lt;open-source-office@arm.com&gt; -->
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<title>Logits 居中：去掉类别之间无关的公共偏移</title>
+<rect width="1500" height="525" fill="#f8fafc"/>
+<text x="42" y="60" font-family="Microsoft YaHei, sans-serif" font-size="33" fill="#0f172a" font-weight="700">Logits 居中：去掉类别之间无关的公共偏移</text>
+<text x="42" y="104" font-family="Microsoft YaHei, sans-serif" font-size="22" fill="#475569" font-weight="400">Softmax / log-softmax 对每一行的公共平移保持不变。</text>
+<rect x="42" y="165" width="650" height="220" rx="12" fill="#fef3c7" stroke="#92400e" stroke-width="2"/>
+<text x="56" y="204" font-family="Microsoft YaHei, sans-serif" font-size="25" fill="#92400e" font-weight="700">投影输出 z = W·x+b</text>
+<text x="56" y="246" font-family="Microsoft YaHei, sans-serif" font-size="22" fill="#0f172a" font-weight="400">整体基线可大幅漂移</text>
+<text x="56" y="280.1" font-family="Microsoft YaHei, sans-serif" font-size="22" fill="#0f172a" font-weight="400">分类依赖同一行内的差值</text>
+<text x="56" y="314.20000000000005" font-family="Microsoft YaHei, sans-serif" font-size="22" fill="#0f172a" font-weight="400">量化范围包含无关公共偏移</text>
+<rect x="808" y="165" width="650" height="220" rx="12" fill="#ccfbf1" stroke="#0f766e" stroke-width="2"/>
+<text x="822" y="204" font-family="Microsoft YaHei, sans-serif" font-size="25" fill="#0f766e" font-weight="700">减去类别均值</text>
+<text x="822" y="246" font-family="Microsoft YaHei, sans-serif" font-size="22" fill="#0f172a" font-weight="400">每行权重减 mean_rows(W)</text>
+<text x="822" y="280.1" font-family="Microsoft YaHei, sans-serif" font-size="22" fill="#0f172a" font-weight="400">偏置减 mean(b)</text>
+<text x="822" y="314.20000000000005" font-family="Microsoft YaHei, sans-serif" font-size="22" fill="#0f172a" font-weight="400">z′ = z − mean(z)</text>
+<polyline points="705,270 795,270" fill="none" stroke="#64748b" stroke-width="3"/>
+<polygon points="795,270 783.2941876694152,275.654551943446 783.2941876694152,264.345448056554" fill="#64748b"/>
+<rect x="42" y="437" width="1416" height="58" rx="12" fill="#e2e8f0" stroke="#cbd5e1" stroke-width="2"/>
+<text x="60" y="471" font-family="Microsoft YaHei, sans-serif" font-size="22" fill="#0f172a" font-weight="400">把居中预先折进投影参数，可缩小范围，同时省去运行时词表均值计算。</text>
+</svg>

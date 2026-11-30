@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1500" height="790" viewBox="0 0 1500 790" role="img">
+<!-- SPDX-FileCopyrightText: Copyright 2026 Arm Limited and/or its affiliates &lt;open-source-office@arm.com&gt; -->
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<title>DiT 调制：按输出行切开同一个权重矩阵</title>
+<rect width="1500" height="790" fill="#f8fafc"/>
+<text x="42" y="60" font-family="Microsoft YaHei, sans-serif" font-size="33" fill="#0f172a" font-weight="700">DiT 调制：按输出行切开同一个权重矩阵</text>
+<text x="42" y="104" font-family="Microsoft YaHei, sans-serif" font-size="22" fill="#475569" font-weight="400">六组权重仍读取同一输入 x；每组输出可以拥有自己的激活量化尺度。</text>
+<rect x="42" y="350" width="245" height="130" rx="12" fill="#e0f2fe" stroke="#0369a1" stroke-width="2"/>
+<text x="56" y="389" font-family="Microsoft YaHei, sans-serif" font-size="25" fill="#0369a1" font-weight="700">共同输入 x</text>
+<text x="56" y="431" font-family="Microsoft YaHei, sans-serif" font-size="22" fill="#0f172a" font-weight="400">最后一维 dim</text>
+<text x="355" y="144" font-family="Microsoft YaHei, sans-serif" font-size="24" fill="#0f172a" font-weight="700">W: [6·dim, dim] + b</text>
+<rect x="355" y="170" width="420" height="64" rx="12" fill="#e0f2fe" stroke="#0369a1" stroke-width="2"/>
+<text x="372" y="205" font-family="Microsoft YaHei, sans-serif" font-size="23" fill="#0f172a" font-weight="400">W1, b1  [0·dim : 1·dim]</text>
+<polyline points="287,415 322,415 322,202 350,202" fill="none" stroke="#64748b" stroke-width="3"/>
+<polygon points="350,202 338.2941876694152,207.654551943446 338.2941876694152,196.345448056554" fill="#64748b"/>
+<polyline points="775,202 890,202" fill="none" stroke="#64748b" stroke-width="3"/>
+<polygon points="890,202 878.2941876694152,207.654551943446 878.2941876694152,196.345448056554" fill="#64748b"/>
+<rect x="895" y="170" width="550" height="64" rx="12" fill="#e0f2fe" stroke="#0369a1" stroke-width="2"/>
+<text x="912" y="205" font-family="Microsoft YaHei, sans-serif" font-size="23" fill="#0f172a" font-weight="400">Linear 1 → scale 1  /  独立 scale</text>
+<rect x="355" y="247" width="420" height="64" rx="12" fill="#ccfbf1" stroke="#0f766e" stroke-width="2"/>
+<text x="372" y="282" font-family="Microsoft YaHei, sans-serif" font-size="23" fill="#0f172a" font-weight="400">W2, b2  [1·dim : 2·dim]</text>
+<polyline points="287,415 322,415 322,279 350,279" fill="none" stroke="#64748b" stroke-width="3"/>
+<polygon points="350,279 338.2941876694152,284.654551943446 338.2941876694152,273.345448056554" fill="#64748b"/>
+<polyline points="775,279 890,279" fill="none" stroke="#64748b" stroke-width="3"/>
+<polygon points="890,279 878.2941876694152,284.654551943446 878.2941876694152,273.345448056554" fill="#64748b"/>
+<rect x="895" y="247" width="550" height="64" rx="12" fill="#ccfbf1" stroke="#0f766e" stroke-width="2"/>
+<text x="912" y="282" font-family="Microsoft YaHei, sans-serif" font-size="23" fill="#0f172a" font-weight="400">Linear 2 → bias 1  /  独立 scale</text>
+<rect x="355" y="324" width="420" height="64" rx="12" fill="#ede9fe" stroke="#6d28d9" stroke-width="2"/>
+<text x="372" y="359" font-family="Microsoft YaHei, sans-serif" font-size="23" fill="#0f172a" font-weight="400">W3, b3  [2·dim : 3·dim]</text>
+<polyline points="287,415 322,415 322,356 350,356" fill="none" stroke="#64748b" stroke-width="3"/>
+<polygon points="350,356 338.2941876694152,361.654551943446 338.2941876694152,350.345448056554" fill="#64748b"/>
+<polyline points="775,356 890,356" fill="none" stroke="#64748b" stroke-width="3"/>
+<polygon points="890,356 878.2941876694152,361.654551943446 878.2941876694152,350.345448056554" fill="#64748b"/>
+<rect x="895" y="324" width="550" height="64" rx="12" fill="#ede9fe" stroke="#6d28d9" stroke-width="2"/>
+<text x="912" y="359" font-family="Microsoft YaHei, sans-serif" font-size="23" fill="#0f172a" font-weight="400">Linear 3 → gate 1  /  独立 scale</text>
+<rect x="355" y="401" width="420" height="64" rx="12" fill="#e0f2fe" stroke="#0369a1" stroke-width="2"/>
+<text x="372" y="436" font-family="Microsoft YaHei, sans-serif" font-size="23" fill="#0f172a" font-weight="400">W4, b4  [3·dim : 4·dim]</text>
+<polyline points="287,415 322,415 322,433 350,433" fill="none" stroke="#64748b" stroke-width="3"/>
+<polygon points="350,433 338.2941876694152,438.654551943446 338.2941876694152,427.345448056554" fill="#64748b"/>
+<polyline points="775,433 890,433" fill="none" stroke="#64748b" stroke-width="3"/>
+<polygon points="890,433 878.2941876694152,438.654551943446 878.2941876694152,427.345448056554" fill="#64748b"/>
+<rect x="895" y="401" width="550" height="64" rx="12" fill="#e0f2fe" stroke="#0369a1" stroke-width="2"/>
+<text x="912" y="436" font-family="Microsoft YaHei, sans-serif" font-size="23" fill="#0f172a" font-weight="400">Linear 4 → scale 2  /  独立 scale</text>
+<rect x="355" y="478" width="420" height="64" rx="12" fill="#ccfbf1" stroke="#0f766e" stroke-width="2"/>
+<text x="372" y="513" font-family="Microsoft YaHei, sans-serif" font-size="23" fill="#0f172a" font-weight="400">W5, b5  [4·dim : 5·dim]</text>
+<polyline points="287,415 322,415 322,510 350,510" fill="none" stroke="#64748b" stroke-width="3"/>
+<polygon points="350,510 338.2941876694152,515.654551943446 338.2941876694152,504.345448056554" fill="#64748b"/>
+<polyline points="775,510 890,510" fill="none" stroke="#64748b" stroke-width="3"/>
+<polygon points="890,510 878.2941876694152,515.654551943446 878.2941876694152,504.345448056554" fill="#64748b"/>
+<rect x="895" y="478" width="550" height="64" rx="12" fill="#ccfbf1" stroke="#0f766e" stroke-width="2"/>
+<text x="912" y="513" font-family="Microsoft YaHei, sans-serif" font-size="23" fill="#0f172a" font-weight="400">Linear 5 → bias 2  /  独立 scale</text>
+<rect x="355" y="555" width="420" height="64" rx="12" fill="#ede9fe" stroke="#6d28d9" stroke-width="2"/>
+<text x="372" y="590" font-family="Microsoft YaHei, sans-serif" font-size="23" fill="#0f172a" font-weight="400">W6, b6  [5·dim : 6·dim]</text>
+<polyline points="287,415 322,415 322,587 350,587" fill="none" stroke="#64748b" stroke-width="3"/>
+<polygon points="350,587 338.2941876694152,592.654551943446 338.2941876694152,581.345448056554" fill="#64748b"/>
+<polyline points="775,587 890,587" fill="none" stroke="#64748b" stroke-width="3"/>
+<polygon points="890,587 878.2941876694152,592.654551943446 878.2941876694152,581.345448056554" fill="#64748b"/>
+<rect x="895" y="555" width="550" height="64" rx="12" fill="#ede9fe" stroke="#6d28d9" stroke-width="2"/>
+<text x="912" y="590" font-family="Microsoft YaHei, sans-serif" font-size="23" fill="#0f172a" font-weight="400">Linear 6 → gate 2  /  独立 scale</text>
+<rect x="42" y="702" width="1416" height="58" rx="12" fill="#e2e8f0" stroke="#cbd5e1" stroke-width="2"/>
+<text x="60" y="736" font-family="Microsoft YaHei, sans-serif" font-size="22" fill="#0f172a" font-weight="400">原来的六段输出按行一一对应；1+s 中的常量可加进对应 scale 投影的 bias。</text>
+</svg>

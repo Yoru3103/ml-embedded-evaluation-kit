@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1500" height="460" viewBox="0 0 1500 460" role="img">
+<!-- SPDX-FileCopyrightText: Copyright 2026 Arm Limited and/or its affiliates &lt;open-source-office@arm.com&gt; -->
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<title>W4 的三个层次：数值、编码、执行</title>
+<rect width="1500" height="460" fill="#f8fafc"/>
+<text x="42" y="60" font-family="Microsoft YaHei, sans-serif" font-size="33" fill="#0f172a" font-weight="700">W4 的三个层次：数值、编码、执行</text>
+<text x="42" y="104" font-family="Microsoft YaHei, sans-serif" font-size="22" fill="#475569" font-weight="400">先确认模型的码域，再检查部署表示和实际收益。</text>
+<rect x="42.0" y="167" width="322.5" height="150" rx="12" fill="#e0f2fe" stroke="#0369a1" stroke-width="2"/>
+<text x="56.0" y="206" font-family="Microsoft YaHei, sans-serif" font-size="25" fill="#0369a1" font-weight="700">量化语义</text>
+<text x="56.0" y="248" font-family="Microsoft YaHei, sans-serif" font-size="22" fill="#0f172a" font-weight="400">权重码域 −7…7</text>
+<rect x="406.5" y="167" width="322.5" height="150" rx="12" fill="#ccfbf1" stroke="#0f766e" stroke-width="2"/>
+<text x="420.5" y="206" font-family="Microsoft YaHei, sans-serif" font-size="25" fill="#0f766e" font-weight="700">图 / 容器</text>
+<text x="420.5" y="248" font-family="Microsoft YaHei, sans-serif" font-size="22" fill="#0f172a" font-weight="400">INT8 容器或 INT4 IR</text>
+<polyline points="364.5,241 401.5,241" fill="none" stroke="#64748b" stroke-width="3"/>
+<polygon points="401.5,241 389.7941876694152,246.654551943446 389.7941876694152,235.345448056554" fill="#64748b"/>
+<rect x="771.0" y="167" width="322.5" height="150" rx="12" fill="#e0f2fe" stroke="#0369a1" stroke-width="2"/>
+<text x="785.0" y="206" font-family="Microsoft YaHei, sans-serif" font-size="25" fill="#0369a1" font-weight="700">后端编码</text>
+<text x="785.0" y="248" font-family="Microsoft YaHei, sans-serif" font-size="22" fill="#0f172a" font-weight="400">打包、字典与排列</text>
+<polyline points="729.0,241 766.0,241" fill="none" stroke="#64748b" stroke-width="3"/>
+<polygon points="766.0,241 754.2941876694152,246.654551943446 754.2941876694152,235.345448056554" fill="#64748b"/>
+<rect x="1135.5" y="167" width="322.5" height="150" rx="12" fill="#ccfbf1" stroke="#0f766e" stroke-width="2"/>
+<text x="1149.5" y="206" font-family="Microsoft YaHei, sans-serif" font-size="25" fill="#0f766e" font-weight="700">解码与 MAC</text>
+<text x="1149.5" y="248" font-family="Microsoft YaHei, sans-serif" font-size="22" fill="#0f172a" font-weight="400">权重 → 点积 → 缩放</text>
+<polyline points="1093.5,241 1130.5,241" fill="none" stroke="#64748b" stroke-width="3"/>
+<polygon points="1130.5,241 1118.7941876694151,246.654551943446 1118.7941876694151,235.345448056554" fill="#64748b"/>
+<rect x="42" y="372" width="1416" height="58" rx="12" fill="#e2e8f0" stroke="#cbd5e1" stroke-width="2"/>
+<text x="60" y="406" font-family="Microsoft YaHei, sans-serif" font-size="22" fill="#0f172a" font-weight="400">4-bit 数值范围、4-bit 索引和 MAC 吞吐分别描述不同层次。</text>
+</svg>

@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1500" height="630" viewBox="0 0 1500 630" role="img">
+<!-- SPDX-FileCopyrightText: Copyright 2026 Arm Limited and/or its affiliates &lt;open-source-office@arm.com&gt; -->
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<title>逐层对照：固定同一输入，找到首次新增误差</title>
+<rect width="1500" height="630" fill="#f8fafc"/>
+<text x="42" y="60" font-family="Microsoft YaHei, sans-serif" font-size="33" fill="#0f172a" font-weight="700">逐层对照：固定同一输入，找到首次新增误差</text>
+<text x="42" y="104" font-family="Microsoft YaHei, sans-serif" font-size="22" fill="#475569" font-weight="400">输入包括特征/token、位置与历史状态；每一对比较回答不同问题。</text>
+<rect x="42" y="145" width="1416" height="90" rx="12" fill="#f1f5f9" stroke="#475569" stroke-width="2"/>
+<text x="56" y="184" font-family="Microsoft YaHei, sans-serif" font-size="25" fill="#475569" font-weight="700">共同输入：特征 / token + position + 完整状态</text>
+<polyline points="197,235 197,285" fill="none" stroke="#64748b" stroke-width="3"/>
+<polygon points="197,285 191.345448056554,273.2941876694152 202.654551943446,273.2941876694152" fill="#64748b"/>
+<rect x="42" y="290" width="320" height="120" rx="12" fill="#e0f2fe" stroke="#0369a1" stroke-width="2"/>
+<text x="56" y="329" font-family="Microsoft YaHei, sans-serif" font-size="25" fill="#0369a1" font-weight="700">FP32</text>
+<text x="56" y="371" font-family="Microsoft YaHei, sans-serif" font-size="22" fill="#0f172a" font-weight="400">模型函数</text>
+<polyline points="562,235 562,285" fill="none" stroke="#64748b" stroke-width="3"/>
+<polygon points="562,285 556.345448056554,273.2941876694152 567.654551943446,273.2941876694152" fill="#64748b"/>
+<rect x="407" y="290" width="320" height="120" rx="12" fill="#e0f2fe" stroke="#0369a1" stroke-width="2"/>
+<text x="421" y="329" font-family="Microsoft YaHei, sans-serif" font-size="25" fill="#0369a1" font-weight="700">主机量化 PT2</text>
+<text x="421" y="371" font-family="Microsoft YaHei, sans-serif" font-size="22" fill="#0f172a" font-weight="400">Q/DQ 数值参考</text>
+<polyline points="927,235 927,285" fill="none" stroke="#64748b" stroke-width="3"/>
+<polygon points="927,285 921.345448056554,273.2941876694152 932.654551943446,273.2941876694152" fill="#64748b"/>
+<rect x="772" y="290" width="320" height="120" rx="12" fill="#e0f2fe" stroke="#0369a1" stroke-width="2"/>
+<text x="786" y="329" font-family="Microsoft YaHei, sans-serif" font-size="25" fill="#0369a1" font-weight="700">TOSA 参考</text>
+<text x="786" y="371" font-family="Microsoft YaHei, sans-serif" font-size="22" fill="#0f172a" font-weight="400">整数降低与 TABLE</text>
+<polyline points="1292,235 1292,285" fill="none" stroke="#64748b" stroke-width="3"/>
+<polygon points="1292,285 1286.345448056554,273.2941876694152 1297.654551943446,273.2941876694152" fill="#64748b"/>
+<rect x="1137" y="290" width="320" height="120" rx="12" fill="#e0f2fe" stroke="#0369a1" stroke-width="2"/>
+<text x="1151" y="329" font-family="Microsoft YaHei, sans-serif" font-size="25" fill="#0369a1" font-weight="700">FVP / FPGA</text>
+<text x="1151" y="371" font-family="Microsoft YaHei, sans-serif" font-size="22" fill="#0f172a" font-weight="400">编译后的执行</text>
+<rect x="42" y="450" width="440" height="115" rx="12" fill="#ccfbf1" stroke="#0f766e" stroke-width="2"/>
+<text x="56" y="489" font-family="Microsoft YaHei, sans-serif" font-size="25" fill="#0f766e" font-weight="700">FP32 vs PT2</text>
+<text x="56" y="531" font-family="Microsoft YaHei, sans-serif" font-size="22" fill="#0f172a" font-weight="400">量化误差</text>
+<rect x="530" y="450" width="440" height="115" rx="12" fill="#ccfbf1" stroke="#0f766e" stroke-width="2"/>
+<text x="544" y="489" font-family="Microsoft YaHei, sans-serif" font-size="25" fill="#0f766e" font-weight="700">PT2 vs TOSA</text>
+<text x="544" y="531" font-family="Microsoft YaHei, sans-serif" font-size="22" fill="#0f172a" font-weight="400">整数降低 / 非线性近似</text>
+<rect x="1018" y="450" width="440" height="115" rx="12" fill="#ccfbf1" stroke="#0f766e" stroke-width="2"/>
+<text x="1032" y="489" font-family="Microsoft YaHei, sans-serif" font-size="25" fill="#0f766e" font-weight="700">TOSA vs 设备</text>
+<text x="1032" y="531" font-family="Microsoft YaHei, sans-serif" font-size="22" fill="#0f172a" font-weight="400">调度、地址与硬件执行</text>
+</svg>
