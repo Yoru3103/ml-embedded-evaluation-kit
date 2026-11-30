@@ -7,7 +7,7 @@
 #include "MiniMindReference.hpp"
 #include "MiniMindRuntime.hpp"
 #ifdef MINIMIND_PROFILE_STAGES
-#include "MiniMindProfiler.hpp"
+#    include "MiniMindProfiler.hpp"
 #endif
 #include "MiniMindTokenDecoder.hpp"
 #include "hal.h"
@@ -19,20 +19,43 @@
 #include <iterator>
 
 #if MINIMIND_CONTEXT_LENGTH == 128 && !defined(MINIMIND_CACHE_OFFSETS)
-#error "The 128-token PTE requires its cache offsets to be supplied at build time"
+#    error "The 128-token PTE requires its cache offsets to be supplied at build time"
 #endif
 
 namespace arm::app::minimind2_small {
 extern uint8_t* GetModelPointer();
 extern size_t GetModelLen();
 
+#ifdef MINIMIND_METHOD_POOL_IN_SRAM
+static uint8_t s_methodPool[ACTIVATION_BUF_SZ]
+    __attribute__((aligned(16), section("minimind_method_pool")));
+#elif defined(MINIMIND_SHARED_SRAM)
+// Shared mode reserves the first SRAM bank for delegate scratch.
+static uint8_t s_methodPool[ACTIVATION_BUF_SZ]
+    __attribute__((aligned(16), section("activation_buf_dram")));
+#else
 static uint8_t s_methodPool[ACTIVATION_BUF_SZ] ACTIVATION_BUF_ATTRIBUTE;
+#endif
 constexpr size_t kCacheOffsets[] = {
 #ifdef MINIMIND_CACHE_OFFSETS
     MINIMIND_CACHE_OFFSETS,
 #else
-    917504, 950272, 983040, 1015808, 1048576, 1081344, 1114112, 1146880,
-    1179648, 1212416, 1245184, 1277952, 1310720, 1343488, 1376256, 1409024,
+    917504,
+    950272,
+    983040,
+    1015808,
+    1048576,
+    1081344,
+    1114112,
+    1146880,
+    1179648,
+    1212416,
+    1245184,
+    1277952,
+    1310720,
+    1343488,
+    1376256,
+    1409024,
 #endif
 };
 #ifdef MINIMIND_INT16_KV
@@ -41,12 +64,62 @@ constexpr size_t kCacheBytes = kContextLength * 256;
 constexpr size_t kCacheBytes = kContextLength * 512;
 #endif
 static_assert(std::size(kCacheOffsets) == 16);
+
+#ifdef MINIMIND_SPLIT_KV
+constexpr size_t kPlannedArenaBytes = 1112576;
+constexpr size_t kKvArenaBytes      = std::size(kCacheOffsets) * kCacheBytes;
+#    ifdef MINIMIND_KV_IN_SRAM
+static uint8_t s_kvArena[kKvArenaBytes]
+    __attribute__((aligned(16), section("minimind_method_pool")));
+#    elif defined(MINIMIND_SHARED_SRAM)
+static uint8_t s_kvArena[kKvArenaBytes]
+    __attribute__((aligned(16), section("activation_buf_dram")));
+#    else
+static uint8_t s_kvArena[kKvArenaBytes] ACTIVATION_BUF_ATTRIBUTE;
+#    endif
+static_assert(kKvArenaBytes == 524288);
+static_assert(kPlannedArenaBytes < sizeof(s_methodPool));
+
+// EtModel reserves PTE planned buffers before allocating method metadata.
+class SplitKvAllocator final : public fwk::et::EtMemoryAllocator {
+public:
+    SplitKvAllocator() : EtMemoryAllocator(sizeof(s_methodPool), s_methodPool) {}
+
+    void* allocate(size_t size, size_t alignment = kDefaultAlignment) override
+    {
+        if (m_nextBuffer == 0) {
+            if (size != kPlannedArenaBytes) {
+                return nullptr;
+            }
+            ++m_nextBuffer;
+            return EtMemoryAllocator::allocate(size, alignment);
+        }
+        if (m_nextBuffer == 1) {
+            if (size != sizeof(s_kvArena) ||
+                reinterpret_cast<uintptr_t>(s_kvArena) % alignment != 0) {
+                return nullptr;
+            }
+            ++m_nextBuffer;
+            return s_kvArena;
+        }
+        return EtMemoryAllocator::allocate(size, alignment);
+    }
+
+private:
+    unsigned m_nextBuffer{0};
+};
+
+static uint8_t* const s_cacheBase = s_kvArena;
+static_assert(kCacheOffsets[15] + kCacheBytes == sizeof(s_kvArena));
+#else
+static uint8_t* const s_cacheBase = s_methodPool;
 static_assert(kCacheOffsets[15] + kCacheBytes <= sizeof(s_methodPool));
+#endif
 
 static void ResetCaches()
 {
     for (size_t offset : kCacheOffsets) {
-        std::memset(s_methodPool + offset, 0, kCacheBytes);
+        std::memset(s_cacheBase + offset, 0, kCacheBytes);
     }
 }
 
@@ -54,8 +127,7 @@ static void ResetCaches()
 static void DumpCaches(const char* phase)
 {
     for (size_t index = 0; index < std::size(kCacheOffsets); ++index) {
-        const float* cache =
-            reinterpret_cast<const float*>(s_methodPool + kCacheOffsets[index]);
+        const float* cache = reinterpret_cast<const float*>(s_methodPool + kCacheOffsets[index]);
         info("MINIMIND_CACHE phase=%s index=%zu offset=%zu "
              "v0=%.6f %.6f %.6f %.6f "
              "v1h0=%.6f %.6f %.6f %.6f "
@@ -81,19 +153,35 @@ static void DumpCaches(const char* phase)
 } // namespace arm::app::minimind2_small
 
 #ifdef MINIMIND_DEMO
-#include "MiniMindDemo.inc"
+#    include "MiniMindDemo.inc"
 #endif
 
 void MainLoop()
 {
     using namespace arm::app;
+#ifdef MINIMIND_METHOD_POOL_IN_SRAM
+    std::memset(minimind2_small::s_methodPool, 0, sizeof(minimind2_small::s_methodPool));
+#endif
     fwk::et::EtModel model;
     fwk::et::EtBackendData backend;
     backend.m_logTensorDetails = false;
+#ifdef MINIMIND_SPLIT_KV
+    using executorch::runtime::Span;
+    Span<uint8_t> plannedBuffers[] = {
+        {minimind2_small::s_methodPool, minimind2_small::kPlannedArenaBytes},
+        {minimind2_small::s_kvArena, sizeof(minimind2_small::s_kvArena)},
+    };
+    backend.m_methodAllocPtr = std::make_shared<minimind2_small::SplitKvAllocator>();
+    backend.m_plannedMemAllocPtr =
+        std::make_shared<fwk::et::HierarchicalAllocator>(Span<Span<uint8_t>>{plannedBuffers, 2});
+    info("MINIMIND_KV_ARENA base=%p bytes=%zu\n",
+         static_cast<void*>(minimind2_small::s_kvArena),
+         sizeof(minimind2_small::s_kvArena));
+#endif
     fwk::iface::MemoryRegion methodPool{minimind2_small::s_methodPool,
                                         sizeof(minimind2_small::s_methodPool)};
     fwk::iface::MemoryRegion program{minimind2_small::GetModelPointer(),
-                                    minimind2_small::GetModelLen()};
+                                     minimind2_small::GetModelLen()};
     if (!model.Init(methodPool, program, &backend) || !model.ContainsEthosUOperator() ||
         model.GetNumInputs() != 2 || model.GetNumOutputs() != 1) {
         printf_err("MiniMind2 failed model, NPU delegate, or I/O initialization\n");
@@ -109,14 +197,16 @@ void MainLoop()
 
 #ifdef MINIMIND_DEMO
     info("MiniMind2 PTE bytes=%zu; greedy generation, context=%zu, dynamic reply budget\n",
-         program.size, minimind2_small::kContextLength);
+         program.size,
+         minimind2_small::kContextLength);
 #else
     info("MiniMind2 PTE bytes=%zu; greedy generation, context=%zu, max_new_tokens=%zu\n",
          program.size,
          minimind2_small::kContextLength,
          std::size(minimind2_small::kGeneratedExpected));
 #endif
-    info("MINIMIND_CLOCK cpu_hz=%" PRIu32 " npu_hz=%u npu_clock_source=configured_FPGA_assumption\n",
+    info("MINIMIND_CLOCK cpu_hz=%" PRIu32
+         " npu_hz=%u npu_clock_source=configured_FPGA_assumption\n",
          get_mps4_core_clock(),
          static_cast<unsigned>(MINIMIND_NPU_CLOCK_HZ));
 
@@ -127,11 +217,9 @@ void MainLoop()
     minimind2_small::Timing promptTiming{}, decodeTiming{};
     size_t promptMatches = 0;
     int32_t nextToken    = -1;
-    for (size_t position = 0; position < std::size(minimind2_small::kPromptTokens);
-         ++position) {
+    for (size_t position = 0; position < std::size(minimind2_small::kPromptTokens); ++position) {
         const int32_t token = minimind2_small::kPromptTokens[position];
-        if (!minimind2_small::Infer(
-                model, token, position, nextToken, promptTiming, "prompt")) {
+        if (!minimind2_small::Infer(model, token, position, nextToken, promptTiming, "prompt")) {
             return;
         }
         const int32_t expected = minimind2_small::kPromptExpected[position];
@@ -164,8 +252,7 @@ void MainLoop()
         generated[generatedCount++] = nextToken;
         const int32_t expected      = minimind2_small::kGeneratedExpected[index];
         generationMatches += nextToken == expected;
-        info("MINIMIND_GENERATED index=%zu token=%" PRId32 " expected=%" PRId32
-             " match=%d\n",
+        info("MINIMIND_GENERATED index=%zu token=%" PRId32 " expected=%" PRId32 " match=%d\n",
              index,
              nextToken,
              expected,
@@ -183,15 +270,11 @@ void MainLoop()
     info("MINIMIND_GENERATION matches=%zu count=%zu success=%d\n",
          generationMatches,
          generatedCount,
-         generatedCount == std::size(generated) &&
-             generationMatches == generatedCount);
+         generatedCount == std::size(generated) && generationMatches == generatedCount);
     static char textBuffer[4096];
     size_t textBytes = 0;
-    if (!minimind2_small::DecodeTokenIds(generated,
-                                         generatedCount,
-                                         textBuffer,
-                                         sizeof(textBuffer),
-                                         textBytes)) {
+    if (!minimind2_small::DecodeTokenIds(
+            generated, generatedCount, textBuffer, sizeof(textBuffer), textBytes)) {
         printf_err("MiniMind2 text decoding failed\n");
     } else {
         info("MINIMIND_TEXT %s\n", textBuffer);
