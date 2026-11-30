@@ -8,6 +8,11 @@
 #include "OutputDequantizationProfiler.hpp"
 #include "UseCaseCommonUtils.hpp"
 #include "UseCaseHandler.hpp"
+#if defined(QRCODE_CONTRACT_HEADER) && !defined(QRCODE_PERF_ONLY)
+#    include QRCODE_CONTRACT_HEADER
+#    include "QrCodeImageRequest.hpp"
+#    include <cinttypes>
+#endif
 
 #if defined(MLEK_FWK_TFLM)
 #    include "mlek/fwk/tflm/YoloV8Model.hpp"
@@ -42,25 +47,32 @@ namespace qrcode {
 
 } /* namespace arm::app */
 
+#if defined(QRCODE_PERF_ONLY)
+#    include "QrCodeBenchmark.hpp"
+#endif
+
 void MainLoop()
 {
+#if defined(QRCODE_PERF_ONLY)
+    RunQrCodeBenchmark();
+#else
     arm::app::OutputDequantizationProfiler outputProfiler{arm::app::qrcode::GetModelPointer()};
     QrCodeModel model;
     arm::app::fwk::iface::MemoryRegion modelMem{arm::app::qrcode::GetModelPointer(),
                                                 arm::app::qrcode::GetModelLen()};
     arm::app::fwk::iface::MemoryRegion computeMem{arm::app::activationBuf,
                                                   sizeof(arm::app::activationBuf)};
-#if defined(MLEK_FWK_TFLM)
+#    if defined(MLEK_FWK_TFLM)
     arm::app::fwk::tflm::TflmBackendData backendData;
-#    if defined(CPU_PROFILE_ENABLED)
+#        if defined(CPU_PROFILE_ENABLED)
     backendData.m_pProfiler = &outputProfiler;
-#    endif
-#else
+#        endif
+#    else
     arm::app::fwk::et::EtBackendData backendData;
-#    if defined(CPU_PROFILE_ENABLED)
+#        if defined(CPU_PROFILE_ENABLED)
     backendData.m_eventTracer = &outputProfiler;
+#        endif
 #    endif
-#endif
     if (!model.Init(computeMem, modelMem, &backendData)) {
         printf_err("Failed to initialise QR-code model\n");
         return;
@@ -78,4 +90,5 @@ void MainLoop()
 
     const bool success = arm::app::QrCodeHandler(context);
     info("Main loop terminated %s.\n", success ? "successfully" : "with failure");
+#endif
 }

@@ -5,7 +5,8 @@
  */
 #include "UseCaseHandler.hpp"
 #include "BufAttributes.hpp"
-#if defined(QRCODE_INPUT_SEMIHOST) || defined(QRCODE_INPUT_UART)
+#if defined(QRCODE_INPUT_SEMIHOST) || defined(QRCODE_INPUT_UART) || \
+    defined(QRCODE_CONTRACT_HEADER)
 #    include "QrCodeImageRequest.hpp"
 #endif
 
@@ -23,6 +24,9 @@
 #include "mlek/log/log_macros.h"
 #include "mlek/use_case/yolov8_detection/YoloV8PostProcessing.hpp"
 #include "sample_files.h"
+#if defined(QRCODE_CONTRACT_HEADER) && !defined(QRCODE_PERF_ONLY)
+#    include QRCODE_CONTRACT_HEADER
+#endif
 
 #include <algorithm>
 #include <cinttypes>
@@ -186,15 +190,55 @@ bool QrCodeHandler(ApplicationContext& ctx)
     const uint32_t imageHeight = get_sample_img_height();
 #endif
     const size_t imageBytes = static_cast<size_t>(imageWidth) * imageHeight;
+    info("QR sample: width=%" PRIu32 " height=%" PRIu32 " bytes=%zu\n",
+         imageWidth,
+         imageHeight,
+         imageBytes);
+    const std::vector<size_t> expectedInputShape =
+#if defined(QR_CONTRACT_NCHW)
+        {1, 1, imageHeight, imageWidth};
+#else
+        {1, imageHeight, imageWidth, 1};
+#endif
     if (input == nullptr || imageWidth == 0 || imageHeight == 0 ||
-        input->Shape() != std::vector<size_t>{1, imageHeight, imageWidth, 1}) {
-        printf_err("QR-code sample dimensions must match the grayscale NHWC model input\n");
+        input->Shape() != expectedInputShape) {
+        printf_err("QR-code sample dimensions must match the grayscale model input layout\n");
         return false;
     }
     if (!CheckOutputShapes(model, imageWidth, imageHeight)) {
         printf_err("QR-code model requires three 47-channel heads and matching angle logits\n");
         return false;
     }
+#if defined(QRCODE_CONTRACT_HEADER)
+#    if defined(QR_CONTRACT_NCHW)
+    if (input->Type() != fwk::iface::TensorType::FP32 ||
+        input->Shape() != std::vector<size_t>{1, 1, 320, 192}) {
+        printf_err("QR input contract requires FP32 NCHW [1,1,320,192]\n");
+        return false;
+    }
+    const std::vector<std::vector<size_t>> expectedShapes{
+        {1, 47, 40, 24}, {1, 47, 20, 12}, {1, 47, 10, 6}, {1, 1, 1260}};
+#    else
+    const auto quant = input->GetQuantParams();
+    if (input->Type() != fwk::iface::TensorType::INT8 ||
+        input->Shape() != std::vector<size_t>{1, 320, 192, 1} ||
+        std::abs(quant.scale - (1.0F / 255.0F)) > 1.0e-9F || quant.offset != -128) {
+        printf_err("QR input contract requires INT8 NHWC [1,320,192,1], scale=1/255, zp=-128\n");
+        return false;
+    }
+    const std::vector<std::vector<size_t>> expectedShapes{
+        {1, 40, 24, 47}, {1, 20, 12, 47}, {1, 10, 6, 47}, {1, 1, 1260}};
+#    endif
+    for (size_t index = 0; index < expectedShapes.size(); ++index) {
+        const auto tensor = model.GetOutputTensor(index);
+        if (tensor->Type() != fwk::iface::TensorType::FP32 ||
+            tensor->Shape() != expectedShapes[index]) {
+            printf_err("QR output %zu does not match the FP32 deployment contract\n", index);
+            return false;
+        }
+    }
+    info("QR deployment contract verified: DFL=8, classes=15, angle logits=1260\n");
+#endif
 
     std::vector<std::shared_ptr<fwk::iface::TensorIface>> outputs;
     for (size_t index = 0; index < 4; ++index) {

@@ -8,6 +8,15 @@ if (NOT ${ML_FRAMEWORK} IN_LIST ${use_case}_ML_FRAMEWORK)
     return()
 endif()
 set(${use_case}_supports_${ML_FRAMEWORK} ON)
+USER_OPTION(${use_case}_PERF_ONLY "Run benchmark with default diagnostics and direct timing" OFF BOOL)
+if (${use_case}_PERF_ONLY)
+    list(APPEND ${use_case}_COMPILE_DEFS "QRCODE_PERF_ONLY=1")
+endif()
+USER_OPTION(${use_case}_BENCHMARK_NHWC_INT8
+    "Benchmark contract: INT8 NHWC input, gray minus 128, FP32 NHWC outputs" OFF BOOL)
+if (${use_case}_BENCHMARK_NHWC_INT8)
+    list(APPEND ${use_case}_COMPILE_DEFS "QRCODE_BENCHMARK_NHWC_INT8=1")
+endif()
 USER_OPTION(${use_case}_INPUT_MODE "QR input source: STATIC, SEMIHOST or UART" STATIC STRING)
 set_property(CACHE ${use_case}_INPUT_MODE PROPERTY STRINGS STATIC SEMIHOST UART)
 if (NOT ${use_case}_INPUT_MODE MATCHES "^(STATIC|SEMIHOST|UART)$")
@@ -52,9 +61,13 @@ USER_OPTION(${use_case}_DISPLAY_DOWNSCALE "LCD image downscale factor." 2 STRING
 USER_OPTION(${use_case}_ACTIVATION_BUF_SZ "Tensor arena size." 0x00400000 STRING)
 USER_OPTION(${use_case}_ET_METHOD_MEMORY_IN_DDR
     "Place ExecuTorch method memory in DDR." OFF BOOL)
-
 USER_OPTION(${use_case}_MODEL_PATH "Grayscale QR-code TFLite or PTE model."
     ${DEFAULT_MODEL_PATH} FILEPATH)
+if (${use_case}_PERF_ONLY)
+    get_filename_component(QRCODE_BENCHMARK_MODEL_NAME "${${use_case}_MODEL_PATH}" NAME)
+    list(APPEND ${use_case}_COMPILE_DEFS
+        "QRCODE_BENCHMARK_MODEL_NAME=\"${QRCODE_BENCHMARK_MODEL_NAME}\"")
+endif()
 USER_OPTION(${use_case}_FILE_PATH "Grayscale BMP input image or directory."
     ${CMAKE_SOURCE_DIR}/resources/qrcode/smaples PATH_OR_FILE)
 USER_OPTION(${use_case}_LABELS_FILE "Fifteen QR-code class names."
@@ -70,6 +83,15 @@ if (NOT QRCODE_LABEL_COUNT EQUAL 15)
 endif()
 
 USER_OPTION(${use_case}_IMAGE_WIDTH "QR-code input width." 256 STRING)
+USER_OPTION(${use_case}_CONTRACT_HEADER "Generated deployment contract header." "" STRING)
+if (${use_case}_CONTRACT_HEADER AND NOT ${use_case}_PERF_ONLY)
+    if (NOT EXISTS "${${use_case}_CONTRACT_HEADER}" OR
+        IS_DIRECTORY "${${use_case}_CONTRACT_HEADER}")
+        message(FATAL_ERROR "qrcode_CONTRACT_HEADER must name an existing header file.")
+    endif()
+    list(APPEND ${use_case}_COMPILE_DEFS
+        "QRCODE_CONTRACT_HEADER=\"${${use_case}_CONTRACT_HEADER}\"")
+endif()
 USER_OPTION(${use_case}_IMAGE_HEIGHT "QR-code input height." 256 STRING)
 if (${use_case}_INPUT_MODE STREQUAL "SEMIHOST")
     add_library(qrcode_semihost_mode INTERFACE)
@@ -110,6 +132,7 @@ if (COMMAND generate_pte_ops_lib AND
 endif()
 
 set(${use_case}_COMPILE_DEFS
+    ${${use_case}_COMPILE_DEFS}
     "QRCODE_ET_METHOD_MEMORY_IN_DDR=$<BOOL:${${use_case}_ET_METHOD_MEMORY_IN_DDR}>"
     "QRCODE_MAX_DETECTIONS=${${use_case}_MAX_DETECTIONS}"
     "QRCODE_SCORE_THRESHOLD=${${use_case}_SCORE_THRESHOLD}F"

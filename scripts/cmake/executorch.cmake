@@ -54,7 +54,7 @@ if ((ASR_ET_STAGE_PROFILING AND
      (("yolov8_detection" IN_LIST USE_CASE_BUILD) OR USE_CASE_BUILD STREQUAL "all")) OR
     (CPU_PROFILE_ENABLED AND ("asr_zh" IN_LIST USE_CASE_BUILD)) OR
     (CPU_PROFILE_ENABLED AND ("tinystories" IN_LIST USE_CASE_BUILD)) OR
-    (CPU_PROFILE_ENABLED AND
+    (CPU_PROFILE_ENABLED AND NOT qrcode_PERF_ONLY AND
      (("qrcode" IN_LIST USE_CASE_BUILD) OR USE_CASE_BUILD STREQUAL "all")))
     set(MLEK_ET_OPERATOR_TRACING ON)
     # A caller-owned EventTracer needs runtime callbacks, without ETDump/devtools.

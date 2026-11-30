@@ -161,7 +161,9 @@ private:
             return false;
         }
         const auto* name = plan->operators()->Get(call->op_index())->name();
-        return name && std::strcmp(name->c_str(), "cortex_m::dequantize_per_tensor") == 0;
+        return name &&
+               (std::strcmp(name->c_str(), "cortex_m::dequantize_per_tensor") == 0 ||
+                std::strcmp(name->c_str(), "quantized_decomposed::dequantize_per_tensor") == 0);
     }
 
     const executorch_flatbuffer::Program* m_program;
