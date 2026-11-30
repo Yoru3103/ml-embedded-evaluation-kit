@@ -26,4 +26,4 @@ else {
     $options.CameraIndex = $CameraIndex
     $options.CameraBackend = $CameraBackend
 }
-& (Join-Path $PSScriptRoot 'run-qrcode-fvp-demo.ps1') @options
+& (Join-Path $PSScriptRoot 'internal/run-qrcode-fvp-demo.ps1') @options
