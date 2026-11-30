@@ -232,3 +232,15 @@ Pull with: `git submodule update --init --recursive -j $(nproc)`
 - [CMake presets](docs/sections/cmake_presets.md) - using CMakePresets.json for build configurations
 - [Troubleshooting](docs/sections/troubleshooting.md) - common issues and solutions
 - [FAQ](docs/sections/faq.md)
+
+## User Build Requirements (2026-11-25)
+
+- For future firmware builds in this project, enable the available SRAM peak-usage
+  tracking and record the results in the deployment report and runtime diagnostics.
+- Distinguish linker/static SRAM usage, reserved pool capacity, and measured runtime
+  high-water marks. Include framework method/arena and temporary/NPU scratch pools;
+  report heap and stack peaks when instrumentation is available. Clearly identify
+  any unmeasured component rather than treating reserved capacity as a measured peak.
+- Avoid double-counting allocations inside those pools. Independent pool maxima
+  are not necessarily simultaneous and must not be presented as a measured total
+  SRAM peak without evidence.
