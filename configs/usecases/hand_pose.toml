@@ -1,0 +1,217 @@
+# SPDX-FileCopyrightText: Copyright 2026 Arm Limited and/or its affiliates
+# <open-source-office@arm.com>
+# SPDX-License-Identifier: Apache-2.0
+
+# ============================================================================
+# hand_pose 常用修改速查
+# 提示：无需整份复制本文件！长期个人修改请新建同目录
+#   configs/usecases/hand_pose.local.toml  （只写需要修改的节和键即可）
+# 临时修改一次可直接传：--set section.key=value
+#
+# 最常修改字段位置（已置顶在各节最前方）：
+#   [model]               模型源/预编译路径与量化输入 : source_model
+#   [build]               固件模型、输入样本与尺寸   : model_path、input_path、labels_path、image_size、num_classes、use_single_input
+#   [build.cmake_options] 用例专属开关/阈值         : yolov8_pose_INPUT_MODE、yolov8_pose_OUTPUT_TOPOLOGY、yolov8_pose_COORDINATES_NORMALIZED、yolov8_pose_MAX_DETECTIONS、yolov8_pose_DISPLAY_DOWNSCALE
+#   [variants.<名称>]     全部 --variant 预设       : 见本文件下半部分
+#
+# 常用命令：
+#   python mlek.py list hand_pose                      # 查看全部 --variant 说明
+#   python mlek.py show hand_pose --variant pte_fvp_dedicated  # 查看全部生效参数
+#   python mlek.py all hand_pose --run                 # 按默认预设一键跑通
+# ============================================================================
+
+[meta]
+name = "hand_pose"
+use_case_dir = "yolov8_pose"
+description = "Single-class 224x224 YOLOv8 hand keypoint detection"
+category = "vision"
+default_variant = "pte_fvp_dedicated"
+
+[model]
+# --- 常用：模型路径与导出/量化输入 ---
+source_model = "resources_downloaded/yolov8_pose/best.pt"
+# --- 进阶：模型编译与 NPU 参数（通常随 --variant 自动切换） ---
+mode = "hand_pose_pt2e"
+output_dir = ""
+contract_file = ""
+format = "pte"
+memory_mode = "Dedicated_Sram"
+accelerator_config = "ethos-u85-1024"
+system_config = "Ethos_U85_SYS_DRAM_1024"
+vela_config = "resources_downloaded/yolov8_pose/vela.ini"
+arena_cache_size = 262144
+extra_args = []
+linux_only = false
+calibration_list = "resources_downloaded/yolov8_pose/train_seed42_500.txt"
+
+[build]
+# --- 常用：固件模型、输入样本与尺寸（model_path 留空时自动沿用 [model]） ---
+model_path = ""
+input_path = "resources/yolov8_pose/samples/test03.jpg"
+labels_path = "resources/yolov8_pose/hand_pose.yaml"
+image_size = 224
+num_classes = 1
+use_single_input = true
+# --- 进阶：平台、工具链与硬件参数（通常通过 --variant 切换） ---
+framework = "executorch"
+target_platform = "mps4"
+target_subsystem = "sse-320"
+deployment = "fvp"
+build_type = "Release"
+toolchain = "gnu"
+npu_enabled = true
+npu_id = "U85"
+npu_config_id = "Z1024"
+memory_mode = "Dedicated_Sram"
+cache_size_kib = 256
+timing_adapter_enabled = false
+ta_config_file = "scripts/cmake/timing_adapter/ta_config_u85_sys_dram_1024.cmake"
+pmu_group = ""
+activation_buf_sz = "0x00200000"
+interactive_mode = false
+cpu_profile_enabled = true
+display_enabled = true
+semihosting_enabled = false
+vsi_enabled = false
+build_dir = ""
+from_contract = true
+
+[build.windows]
+toolchain = "atfe"
+
+[build.cmake_options]
+yolov8_pose_INPUT_MODE = "STATIC"
+yolov8_pose_OUTPUT_TOPOLOGY = "SPLIT"
+yolov8_pose_COORDINATES_NORMALIZED = false
+yolov8_pose_MAX_DETECTIONS = 2
+yolov8_pose_DISPLAY_DOWNSCALE = 1
+ML_FWK_TMP_MEM_BASE = "0x94000000"
+ML_FWK_TMP_MEM_SIZE = "0x02000000"
+HDLCD_FRAME_BUFFER_BASE_ADDRESS = "0x74000000"
+
+[run]
+# --- 常用：仿真运行模式、超时与外设端口 ---
+mode = "static"
+headless = false
+fast = false
+timeout_seconds = 0
+vsi_resize_mode = "crop"
+uart_port = 5000
+audio_source = "mic"
+# --- 进阶：VSI/FVP 细节参数 ---
+vsi_capture_on_space = false
+button_capture = false
+extra_fvp_args = []
+
+[package]
+enabled = false
+board_config = "MB/HBI0376B/FI101"
+bundle_host_scripts = []
+output_dir = ""
+
+[send]
+mode = "none"
+protocol_demo = ""
+baud_rate = 115200
+
+[setup]
+environment = "executorch"
+use_default_resources = false
+default_resource_use_case = ""
+additional_npu_configs = []
+extra_requirements = []
+onnx2tf_venv = false
+
+[setup.linux]
+extra_packages = ["ultralytics"]
+
+# ============================================================================
+# 内置预设（--variant <名称>），以下每一项均可直接传给 --variant
+# ============================================================================
+
+[variants.pte_fvp_dedicated]
+description = "Compile mixed-precision split-head PTE for FVP"
+
+[variants.pte_fpga_dedicated]
+description = "Compile mixed-precision split-head PTE for FPGA"
+
+[variants.pte_fpga_dedicated.build]
+deployment = "fpga"
+timing_adapter_enabled = true
+
+[variants.pte_fpga_dedicated.build.cmake_options]
+ML_FWK_TMP_MEM_BASE = "0x72000000"
+yolov8_pose_DISPLAY_DOWNSCALE = 2
+
+[variants.pte_fpga_dedicated.package]
+enabled = true
+
+[variants.tflm_fvp_dedicated]
+description = "Precompiled packed-head TFLite for FVP"
+
+[variants.tflm_fvp_dedicated.setup]
+environment = "tflm"
+
+[variants.tflm_fvp_dedicated.setup.linux]
+extra_packages = []
+
+[variants.tflm_fvp_dedicated.model]
+mode = "external"
+format = "tflm"
+source_model = "resources_downloaded/yolov8_pose/model_int8_vela_u85_1024_Dedicated_Sram_256k.tflite"
+
+[variants.tflm_fvp_dedicated.build]
+framework = "tflm"
+
+[variants.tflm_fvp_dedicated.build.cmake_options]
+yolov8_pose_OUTPUT_TOPOLOGY = "PACKED"
+yolov8_pose_COORDINATES_NORMALIZED = true
+
+[variants.semihost_fvp]
+description = "Resident hand-pose FVP file or camera input"
+
+[variants.semihost_fvp.setup]
+extra_requirements = ["scripts/windows/requirements-qrcode-camera.txt"]
+
+[variants.semihost_fvp.model]
+mode = "external"
+source_model = "resources_downloaded/yolov8_pose/hand_pose_u85-1024_ded_256KiB_mixed.pte"
+
+[variants.semihost_fvp.build]
+semihosting_enabled = true
+
+[variants.semihost_fvp.build.cmake_options]
+yolov8_pose_INPUT_MODE = "SEMIHOST"
+
+[variants.semihost_fvp.run]
+mode = "semihost"
+fast = true
+
+[variants.semihost_fvp.send]
+mode = "semihost_hand_pose"
+protocol_demo = "hand-pose"
+
+[variants.uart_fpga]
+description = "Resident hand-pose file upload over FPGA UART"
+
+[variants.uart_fpga.model]
+mode = "external"
+source_model = "resources_downloaded/yolov8_pose/hand_pose_u85-1024_ded_256KiB_mixed.pte"
+
+[variants.uart_fpga.build]
+deployment = "fpga"
+timing_adapter_enabled = true
+
+[variants.uart_fpga.build.cmake_options]
+yolov8_pose_INPUT_MODE = "UART"
+ML_FWK_TMP_MEM_BASE = "0x72000000"
+
+[variants.uart_fpga.run]
+mode = "uart"
+
+[variants.uart_fpga.package]
+enabled = true
+
+[variants.uart_fpga.send]
+mode = "uart_file"
+protocol_demo = "hand-pose"

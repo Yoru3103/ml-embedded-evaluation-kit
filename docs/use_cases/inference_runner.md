@@ -1,5 +1,81 @@
 # Inference Runner Code Sample
 
+## 统一 CLI 使用指南
+
+从仓库根目录执行命令。环境与工具路径见 [统一 CLI 手册](../sections/unified_cli.md)，预设来自 [`inference_runner.toml`](../../configs/usecases/inference_runner.toml)。
+
+### 预设与功能
+
+| 预设 | 框架 | 内存模式 | 目标 | 输入或功能 | 模型来源 |
+| --- | --- | --- | --- | --- | --- |
+| `tflm_fvp_dedicated`（默认） | TFLM | Dedicated 256 KiB | FVP | 模型嵌入固件 | 默认资源 TFLite |
+| `tflm_fpga_dedicated` | TFLM | Dedicated 256 KiB | MPS4 FPGA | 模型嵌入固件 | 默认资源 TFLite |
+| `tflm_fvp_dynamic` | TFLM | Dedicated 256 KiB | FVP | 启动时将模型和可选输入加载到 FVP DDR | 默认资源 TFLite |
+
+### 首次构建和运行
+
+`setup` 会准备默认 TFLite 模型。用动态加载预设可以用同一固件反复试模型。
+
+```sh
+python mlek.py all inference_runner --variant tflm_fvp_dynamic --run
+```
+
+终端打印推理结果或模型输出信息。FPGA 使用嵌入式预设打包。
+
+```sh
+python mlek.py all inference_runner --variant tflm_fpga_dedicated --package
+```
+
+### 已有模型和构建环境
+
+嵌入式预设更换模型后需要重新 `build`。动态预设的固件已就绪时，可以在启动 FVP 时指定另一个兼容的 Vela TFLite，以及可选输入文件。
+
+```sh
+python mlek.py run inference_runner --variant tflm_fvp_dynamic --set build.model_path=path/to/model_vela.tflite build.input_path=path/to/input.bin
+```
+
+输入文件按模型输入顺序打包。使用前把示例路径换成实际路径。只修改动态预设的模型和输入路径，可直接再次执行 `run`。
+
+### 用例参数
+
+默认值以 `tflm_fvp_dynamic` 预设为例，其他预设和本机覆盖可用 `show` 查看。
+公共 CLI 选项见 [总入口参数表](../../README.md#命令行参数)。表中配置键可用 `--set` 临时覆盖，
+也可按下节写入该用例的 `.local.toml`。
+
+| 参数 | 默认值或来源 | 生效阶段 | 可选值与用途 |
+| --- | --- | --- | --- |
+| `build.model_path` | 默认 DNN TFLite，路径见 `model.source_model` | 构建或运行 | 静态预设将模型嵌入固件。动态预设在 FVP 启动时读取模型路径。 |
+| `build.input_path` | 空 | 运行 | 仅动态预设使用。可提供按输入张量顺序打包的二进制文件。 |
+| `build.cmake_options.inference_runner_DYNAMIC_MEM_LOAD_ENABLED` | 动态预设为 `true` | 构建、运行 | 启用在 FVP DDR 中加载模型的路径，并由 `run` 附加数据加载参数。 |
+| `build.cmake_options.DYNAMIC_MODEL_BASE`、`build.cmake_options.DYNAMIC_MODEL_SIZE`、`build.cmake_options.DYNAMIC_IFM_BASE` | FVP 加载地址为 `0x90000000`，模型预留 `0x02000000` 字节，输入默认紧随其后 | 构建、运行 | 高级内存映射。改动时同步检查目标内存布局和固件编译定义。地址和大小可用十六进制字符串表示。 |
+
+将下面的两个路径换成自己的文件。动态固件已经构建时，可以直接替换它们并再次启动。
+
+```sh
+python mlek.py run inference_runner --variant tflm_fvp_dynamic --set build.model_path=path/to/model_vela.tflite build.input_path=path/to/input.bin
+```
+
+### 本地配置
+
+新建 `configs/usecases/inference_runner.local.toml`，粘贴需要覆盖的项。Git 会忽略这个文件，修改只对下方指定的预设生效。
+
+```toml
+[variants.tflm_fvp_dynamic.build]
+# 取消注释并填写实际路径。
+# model_path = "D:/models/model_vela.tflite"
+# input_path = "D:/samples/input.bin"
+```
+
+把模型编译为预设所用的 NPU 配置和内存模式，并使用与模型张量形状和数据类型匹配的二进制输入。
+
+```sh
+python mlek.py show inference_runner --variant tflm_fvp_dynamic
+```
+
+`show` 可核对合并后的配置。路径从仓库根目录解析，也可以填写本机绝对路径。
+
+> 下文保留模型与应用说明，以及手工构建或旧脚本的参考步骤。
+
 - [Inference Runner Code Sample](./inference_runner.md#inference-runner-code-sample)
   - [Introduction](./inference_runner.md#introduction)
     - [Prerequisites](./inference_runner.md#prerequisites)

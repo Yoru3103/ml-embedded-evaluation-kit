@@ -14,7 +14,13 @@ FVP 通过 semihosting 读取图像，在 LCD 显示输入图像、旋转检测�
 模型可识别 QR、BARCODE、DM 等类别；具体类别取决于模型及标签。
 显示的是模型输入灰度图，默认 256 × 256，LCD 上进一步缩小显示。
 
-## 构建
+## 统一 CLI 使用指南
+
+从 [QR Code 用例指南](../../../source/app/use_case/qrcode/README.md#统一-cli-使用指南)选择 `semihost_fvp` 或 `uart_fpga`。指南包含首次模型准备、已有模型重建、`send` 示例和本地配置。
+
+> 下文保留旧 PowerShell 演示和调试步骤供对照。
+
+## 旧脚本构建参考（Windows PowerShell）
 
 按 [Windows 指南](../windows.md) 准备工具。从仓库根目录执行 PowerShell：
 

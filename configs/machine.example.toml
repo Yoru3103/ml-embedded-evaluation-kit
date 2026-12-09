@@ -1,0 +1,36 @@
+# SPDX-FileCopyrightText: Copyright 2026 Arm Limited and/or its affiliates
+# <open-source-office@arm.com>
+# SPDX-License-Identifier: Apache-2.0
+
+# Copy to configs/machine.local.toml. Paths may use forward slashes on Windows.
+# Values in [machine.windows], [machine.linux] and [machine.wsl] override shared settings.
+# WSL inherits [machine.linux].
+# Leave tool paths empty to use built-in defaults and automatic discovery:
+#   - Windows: PATH, then Program Files / Program Files (x86) on all drives (C:, D:, ...)
+#     for Arm Development Studio ATFE, ArmCompilerforEmbedded, Arm GNU Toolchain and FVP_Corstone_SSE-320.
+#   - Linux / WSL: PATH, /usr/local/bin/arm-gnu-toolchain*/bin, /opt/*, and ~/FVP_Corstone_SSE-320.
+[machine]
+default_jobs = 4
+ac6_bin = ""
+atfe_bin = ""
+gnu_bin = ""
+fvp_path = ""
+# Directory holding _socket.pyd, _multiprocessing.pyd and select.pyd for Windows FVP.
+# Leave empty to use %LOCALAPPDATA%/Programs/Python/Python39/DLLs.
+fvp_python_extensions = ""
+# Empty uses VSI_VIDEO_HOST or the WSL default gateway. Use 127.0.0.1 in mirrored mode.
+vsi_host = ""
+vsi_port = 6000
+camera_index = 0
+
+# [machine.windows]
+# atfe_bin = "D:/Program Files/Arm/Development Studio 2026.0-1/sw/atfe-pro22.1.0/bin"
+# ac6_bin = "D:/Program Files/ArmCompilerforEmbedded6.24/bin"
+# gnu_bin = "D:/Program Files/Arm GNU Toolchain arm-none-eabi/13.3 rel1/bin"
+# fvp_path = "D:/Program Files/Arm/FVP_Corstone_SSE-320/models/Win64_VC2019/FVP_Corstone_SSE-320.exe"
+# fvp_python_extensions = "C:/Users/me/AppData/Local/Programs/Python/Python39/DLLs"
+# [machine.linux]
+# gnu_bin = "/usr/local/bin/arm-gnu-toolchain-13.3.rel1-x86_64-arm-none-eabi/bin"
+# fvp_path = "~/FVP_Corstone_SSE-320/models/Linux64_GCC-9.3/FVP_Corstone_SSE-320"
+# [machine.wsl]
+# vsi_host = "172.20.0.1"

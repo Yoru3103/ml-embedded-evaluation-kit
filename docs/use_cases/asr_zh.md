@@ -1,5 +1,94 @@
 # Chinese ASR with streaming Zipformer CTC
 
+## 统一 CLI 使用指南
+
+从仓库根目录执行命令。环境与工具路径见 [统一 CLI 手册](../sections/unified_cli.md)，预设来自 [`asr_zh.toml`](../../configs/usecases/asr_zh.toml)。
+
+### 预设与功能
+
+| 预设 | 框架 | 内存模式 | 目标 | 输入或功能 | 模型来源 |
+| --- | --- | --- | --- | --- | --- |
+| `zh_fvp_dedicated`（默认） | ExecuTorch | Dedicated 768 KiB | FVP | 中文静态 WAV | 自备预编译 PTE |
+| `zh_fpga_dedicated` | ExecuTorch | Dedicated 768 KiB | MPS4 FPGA | 中文静态 WAV | 自备预编译 PTE |
+| `zh_int8_state_shared` | ExecuTorch | Shared | FVP | 中文静态 WAV，INT8 状态 | 自备预编译 PTE |
+| `bilingual_fvp_dedicated` | ExecuTorch | Dedicated 1024 KiB | FVP | 中英双语静态 WAV | 自备预编译 PTE |
+| `vsi_audio` | ExecuTorch | Dedicated 768 KiB | FVP | VSI 麦克风或 WAV | 自备预编译 PTE |
+| `uart_fpga` | ExecuTorch | Dedicated 768 KiB | MPS4 FPGA | 板卡 UART 接收 WAV | 自备预编译 PTE |
+
+### 首次构建和运行
+
+先放置与 `zh_fvp_dedicated` 匹配的 PTE。默认路径见 `show` 的 `model.source_model`。若使用 [中文 ASR 模型发布包](../../resources/asr_zh/README.md) 的 INT8 状态版，解压到仓库根目录，再将下方本地配置示例粘贴到 `asr_zh.local.toml`。
+
+```sh
+python mlek.py all asr_zh --variant zh_fvp_dedicated --run
+```
+
+这个预设使用 `resources/asr_zh/samples/demo.wav`。运行后从终端查看中文转写。用 `vsi_audio` 配合 `run --audio` 可播放 WAV，宿主设置见 [音频演示](../sections/demos/audio.md)。板卡常驻模式用 `uart_fpga --package`。加载固件后，在 Windows 发送 WAV：
+
+```sh
+python mlek.py all asr_zh --variant uart_fpga --package
+python mlek.py send asr_zh resources/asr_zh/samples/demo.wav --variant uart_fpga --port COM5
+```
+
+把 `COM5` 换成实际串口。用 INT8 发布包配合 `vsi_audio` 或 `uart_fpga` 时，也需要给相应预设配置 PTE 路径和 INT8 状态开关。
+
+### 已有模型和构建环境
+
+首次接入或替换已编译 PTE 后，`compile` 会登记模型契约。契约已经有效时，直接执行后两步。
+
+```sh
+python mlek.py compile asr_zh --variant zh_fvp_dedicated
+python mlek.py build asr_zh --variant zh_fvp_dedicated
+python mlek.py run asr_zh --variant zh_fvp_dedicated
+```
+
+INT8 状态版的 `StateQuantization.hpp` 必须与 PTE 同目录。双语版还需匹配的 `TokenBytesBilingual.hpp`。
+
+### 用例参数
+
+默认值以 `zh_fvp_dedicated` 预设为例，其他预设和本机覆盖可用 `show` 查看。
+公共 CLI 选项见 [总入口参数表](../../README.md#命令行参数)。表中配置键可用 `--set` 临时覆盖，
+也可按下节写入该用例的 `.local.toml`。
+
+| 参数 | 默认值或来源 | 生效阶段 | 可选值与用途 |
+| --- | --- | --- | --- |
+| `model.source_model` | 默认 768 KiB Dedicated PTE，完整路径见 `show` | 模型契约 | 替换已经编译的 PTE 后执行 `compile` 更新契约。 |
+| `build.input_path` | `resources/asr_zh/samples/demo.wav` | 构建 | 静态 WAV 的路径，模型前端使用 16 kHz 音频。 |
+| `build.cmake_options.asr_zh_INPUT_MODE` | `STATIC` | 构建 | `STATIC`、`VSI` 或 `UART`。选对应预设可以同时配置运行通道。 |
+| `build.cmake_options.asr_zh_INT8_STATE`、`build.cmake_options.asr_zh_BILINGUAL` | 默认关闭，INT8 Shared 和双语预设分别开启对应项 | 构建 | 与 PTE 状态接口一致。启用后提供对应的 `StateQuantization.hpp`，双语还需 `TokenBytesBilingual.hpp`。 |
+| `build.cmake_options.asr_zh_TIMING_OUTPUT` | `DETAILED` | 构建 | `AUTO`、`OFF`、`SUMMARY`、`DETAILED`。控制推理计时日志。 |
+| `build.cmake_options.asr_zh_VALIDATE` | 静态预设取 CMake 默认值，VSI 和 UART 关闭 | 构建 | 启用对 `demo.wav` 的参考特征和状态对比。改用自定义录音时可设为 `false`。 |
+| `run.vsi_port`、`--audio` | `vsi_audio` 预设用 TCP `6010`，默认麦克风 | 运行 | 修改 VSI 服务端口，或用 `--audio` 指定 WAV。 |
+| `--port`、`--baud`、`--denoise` | UART 上传选实际串口，通常 `115200`，默认关闭降噪 | 发送 | 板卡使用 `uart_fpga` 预设。Windows 发送时可选 RNNoise 预处理。 |
+
+下面的命令使用已经构建的 `vsi_audio` 固件播放 WAV。
+
+```sh
+python mlek.py run asr_zh --variant vsi_audio --audio resources/asr_zh/samples/demo.wav
+```
+
+### 本地配置
+
+新建 `configs/usecases/asr_zh.local.toml`，粘贴需要覆盖的项。Git 会忽略这个文件，修改只对下方指定的预设生效。
+
+```toml
+[variants.zh_fvp_dedicated.model]
+source_model = "resources_downloaded/asr_zh/int8-state-768k/zipformer_small_ctc_zh_u85_1024_dedicated_768k_int8_state.pte"
+
+[variants.zh_fvp_dedicated.build.cmake_options]
+asr_zh_INT8_STATE = true
+```
+
+这两项用于发布包中的 768 KiB INT8 状态版。只换静态音频时，可在 `[variants.zh_fvp_dedicated.build]` 设置 `input_path`。
+
+```sh
+python mlek.py show asr_zh --variant zh_fvp_dedicated
+```
+
+`show` 可核对合并后的配置。路径从仓库根目录解析，也可以填写本机绝对路径。
+
+> 下文保留模型与应用说明，以及手工构建或旧脚本的参考步骤。
+
 Current status (2026-11-02): INT8-state Dedicated 768 KiB and corrected standard
 Shared_Sram firmware both complete zh1.wav on FPGA. A seven-clip AISHELL boundary
 suite completes 38 chunks in FVP; silence, short tails and clip reset pass, but four

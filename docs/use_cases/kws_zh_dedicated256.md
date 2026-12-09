@@ -1,5 +1,7 @@
 # KWS_ZH Dedicated 256 KiB：板上故障修复与固件配置
 
+> 统一入口的 256 KiB FVP 预设为 `fvp_dedicated`。当前 `fpga_dedicated` 预设使用 384 KiB。预设选择、模型准备和构建命令见 [中文 KWS 用例指南](kws_zh.md#统一-cli-使用指南)。
+
 Shared 已通过开发板执行。此版修正 Dedicated 的 scratch 地址，并将 Vela 编译预算和
 固件专用缓存统一为 256 KiB；本次构建和 FVP 检查结果记录在固件包的 validation 目录。
 

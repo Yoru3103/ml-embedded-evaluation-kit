@@ -5,6 +5,19 @@ SPDX-License-Identifier: Apache-2.0
 
 # FVP audio demo on Windows
 
+## 统一 CLI 快速入口（推荐，Windows / Linux / WSL 通用）
+
+`kws_zh` 与英文 Conformer `asr` 的 VSI0 音频演示均已接入根目录 `mlek.py`，配置文件见 [`configs/usecases/kws_zh.toml`](../../../configs/usecases/kws_zh.toml) 与 [`configs/usecases/asr.toml`](../../../configs/usecases/asr.toml)：
+
+```sh
+python mlek.py all kws_zh --variant vsi_audio --run            # 中文 KWS 实时音频 / WAV
+python mlek.py all asr --variant conformer_vsi_audio --run     # 英文 Conformer 实时音频 / WAV
+# 改用固定 WAV 文件而非麦克风：
+python mlek.py run kws_zh --variant vsi_audio --set run.audio_source=resources/kws_zh/samples/hi_xiaowen.wav
+```
+
+> 下文保留架构说明及原 PowerShell 旧脚本命令作为参考。
+
 The `kws_zh` and English Conformer `asr` demos accept WAV or microphone audio through a
 custom minimal VSI0 pull-DMA adapter in the application layer. The host supplies mono
 16 kHz PCM16 blocks on request. The adapter uses the FVP VSI Python callbacks and DMA

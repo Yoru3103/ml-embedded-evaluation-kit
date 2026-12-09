@@ -3,6 +3,86 @@
 `kws_zh` 在 Cortex-M 上计算 Kaldi Fbank，通过 ExecuTorch 调用 Ethos-U85，
 从逐帧 Sigmoid 分数中检测“Hi 小问”和“你好问问”。默认运行三个内置 PCM 音频样本。
 
+## 统一 CLI 使用指南
+
+从仓库根目录执行命令。环境与工具路径见 [统一 CLI 手册](../sections/unified_cli.md)，预设来自 [`kws_zh.toml`](../../configs/usecases/kws_zh.toml)。
+
+### 预设与功能
+
+| 预设 | 框架 | 内存模式 | 目标 | 输入或功能 | 模型来源 |
+| --- | --- | --- | --- | --- | --- |
+| `fvp_dedicated`（默认） | ExecuTorch | Dedicated 256 KiB | FVP | WeKWS 静态 WAV | 自备预编译 PTE |
+| `fpga_dedicated` | ExecuTorch | Dedicated 384 KiB | MPS4 FPGA | WeKWS 静态 WAV | 自备预编译 PTE |
+| `fvp_shared` | ExecuTorch | Shared | FVP | WeKWS 静态 WAV | 自备预编译 PTE |
+| `vsi_audio` | ExecuTorch | Dedicated 256 KiB | FVP | VSI 麦克风或 WAV | 自备预编译 PTE |
+| `uart_fpga` | ExecuTorch | Dedicated 256 KiB | MPS4 FPGA | 板卡 UART 接收 WAV | 自备预编译 PTE |
+
+### 首次构建和运行
+
+先将与预设匹配的 WeKWS PTE 放到 `show` 输出的 `model.source_model` 路径，或在本地配置设置路径。`fvp_dedicated` 使用 U85-1024 和 256 KiB Dedicated cache，`fpga_dedicated` 使用 384 KiB PTE。
+
+```sh
+python mlek.py all kws_zh --variant fvp_dedicated --run
+```
+
+终端输出各音频的唤醒判定。VSI 音频用 `vsi_audio`，宿主配置见 [音频演示](../sections/demos/audio.md)。板卡串口固件加载完成后，从 Windows 选择实际串口发送样本。
+
+```sh
+python mlek.py all kws_zh --variant uart_fpga --package
+python mlek.py send kws_zh resources/kws_zh/samples/01_hi_xiaowen.wav --variant uart_fpga --port COM5
+```
+
+### 已有模型和构建环境
+
+已准备好对应 PTE 和构建环境时，可以直接构建和运行。切换 Shared 时使用 `fvp_shared` 的 PTE。
+
+```sh
+python mlek.py build kws_zh --variant fvp_dedicated
+python mlek.py run kws_zh --variant fvp_dedicated
+```
+
+### 用例参数
+
+默认值以 `fvp_dedicated` 预设为例，其他预设和本机覆盖可用 `show` 查看。
+公共 CLI 选项见 [总入口参数表](../../README.md#命令行参数)。表中配置键可用 `--set` 临时覆盖，
+也可按下节写入该用例的 `.local.toml`。
+
+| 参数 | 默认值或来源 | 生效阶段 | 可选值与用途 |
+| --- | --- | --- | --- |
+| `model.source_model` | 默认 WeKWS U85-1024 Dedicated 256 KiB PTE，路径见 `show` | 模型检查、构建 | 替换预编译 PTE。Shared 和 384 KiB FPGA 预设使用各自的模型。 |
+| `build.input_path`、`build.labels_path` | `resources/kws_zh/samples`、`resources/kws_zh/labels/labels.txt` | 构建 | 静态 WAV 文件或目录，以及与模型匹配的词表。 |
+| `build.cmake_options.kws_zh_INPUT_MODE` | `STATIC` | 构建 | `STATIC`、`VSI`、`UART`。实时和常驻模式使用对应预设。 |
+| `build.cmake_options.kws_zh_SCORE_THRESHOLD` | `0.5`（CMake） | 构建 | 独立 sigmoid 唤醒分数的阈值。 |
+| `build.cmake_options.kws_zh_STREAM_HOP_SAMPLES` | `vsi_audio` 为 `16000` 采样点 | 构建 | 设置连续流两次检测之间的推进量。16 kHz 下 `16000` 点为 1 秒。 |
+| `run.vsi_port`、`--audio` | `vsi_audio` 预设用 TCP `6010`，默认麦克风 | 运行 | 设置 VSI 服务端口，或者以 WAV 代替麦克风。 |
+| `--port`、`--baud`、`--denoise` | Windows 串口通常 `115200`，默认关闭降噪 | 发送 | 给 `uart_fpga` 上传 WAV 时选择串口和预处理方式。 |
+
+```sh
+python mlek.py build kws_zh --variant fvp_dedicated --set build.cmake_options.kws_zh_SCORE_THRESHOLD=0.55
+```
+
+### 本地配置
+
+新建 `configs/usecases/kws_zh.local.toml`，粘贴需要覆盖的项。Git 会忽略这个文件，修改只对下方指定的预设生效。
+
+```toml
+[variants.fvp_dedicated.model]
+source_model = "resources_downloaded/kws_zh/pte_Dedicated_Sram_256k/wekws_dstcn_u85.pte"
+
+[variants.fvp_dedicated.build]
+input_path = "resources/kws_zh/samples/01_hi_xiaowen.wav"
+```
+
+已有同配置的 PTE 时，可以把 `source_model` 改为对应路径。`input_path` 可以是 WAV 文件或样本目录。词表和模型输出顺序需要匹配。
+
+```sh
+python mlek.py show kws_zh --variant fvp_dedicated
+```
+
+`show` 可核对合并后的配置。路径从仓库根目录解析，也可以填写本机绝对路径。
+
+> 下文保留模型与应用说明，以及手工构建或旧脚本的参考步骤。
+
 验证状态：Shared 已通过开发板执行；Dedicated 现改用 256 KiB 编译预算，
 普通 scratch 放在 DDR，专用 fast scratch 放在 SRAM。前端和 FVP 数值验证见下文。
 板上错误状态、地址错配原因和256 KiB配置见

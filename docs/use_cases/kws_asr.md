@@ -1,5 +1,75 @@
 # Keyword Spotting and Automatic Speech Recognition Code Sample
 
+## 统一 CLI 使用指南
+
+从仓库根目录执行命令。环境与工具路径见 [统一 CLI 手册](../sections/unified_cli.md)，预设来自 [`kws_asr.toml`](../../configs/usecases/kws_asr.toml)。
+
+### 预设与功能
+
+| 预设 | 框架 | 内存模式 | 目标 | 输入或功能 | 模型来源 |
+| --- | --- | --- | --- | --- | --- |
+| `tflm_fvp_dedicated`（默认） | TFLM | Dedicated 256 KiB | FVP | MicroNet 唤醒后执行 Wav2Letter | 默认资源 TFLite |
+| `tflm_fpga_dedicated` | TFLM | Dedicated 256 KiB | MPS4 FPGA | MicroNet 唤醒后执行 Wav2Letter | 默认资源 TFLite |
+| `tflm_fpga_shared` | TFLM | Shared | MPS4 FPGA | MicroNet 唤醒后执行 Wav2Letter | 默认资源 TFLite |
+
+### 首次构建和运行
+
+`setup` 会准备此用例的默认模型和依赖。以下命令使用仓库自带样本。
+
+```sh
+python mlek.py all kws_asr --variant tflm_fvp_dedicated --run
+```
+
+运行后查看关键词和后续转写。 FPGA 使用表中对应预设，将 `--run` 改为 `--package`。
+
+### 已有模型和构建环境
+
+模型和构建环境已经准备好时，用同一预设直接构建并运行。
+
+```sh
+python mlek.py build kws_asr --variant tflm_fvp_dedicated
+python mlek.py run kws_asr --variant tflm_fvp_dedicated
+```
+
+两份模型都需要保留。切换 Shared 与 Dedicated 时，使用与该预设匹配的 KWS 和 ASR 模型。
+
+### 用例参数
+
+默认值以 `tflm_fvp_dedicated` 预设为例，其他预设和本机覆盖可用 `show` 查看。
+公共 CLI 选项见 [总入口参数表](../../README.md#命令行参数)。表中配置键可用 `--set` 临时覆盖，
+也可按下节写入该用例的 `.local.toml`。
+
+| 参数 | 默认值或来源 | 生效阶段 | 可选值与用途 |
+| --- | --- | --- | --- |
+| `build.input_path` | `resources/kws_asr/samples/yes_no_go_stop.wav` | 构建 | 串联任务使用的 WAV 文件或样本目录。 |
+| `build.model_path` | 默认 MicroNet，路径见 `model.source_model` | 构建 | 修改 KWS 模型。 |
+| `build.cmake_options.kws_asr_MODEL_PATH_ASR` | 与预设匹配的 Wav2Letter，完整路径见 `show` | 构建 | 修改 ASR 模型。两份模型都须匹配所选内存模式。 |
+| `build.cmake_options.kws_asr_LABELS_TXT_FILE_KWS`、`build.cmake_options.kws_asr_LABELS_TXT_FILE_ASR` | 仓库自带的 MicroNet、Wav2Letter 词表 | 构建 | 分别指定唤醒和转写词表。两份词表各自与模型输出对齐。 |
+| `build.cmake_options.kws_asr_MODEL_SCORE_THRESHOLD_KWS`、`build.cmake_options.kws_asr_MODEL_SCORE_THRESHOLD_ASR` | `0.7`、`0.5`（CMake） | 构建 | 分别设置 KWS 和 ASR 的有效结果阈值，范围为 `[0.0, 1.0)`。 |
+
+```sh
+python mlek.py build kws_asr --variant tflm_fvp_dedicated --set build.cmake_options.kws_asr_MODEL_SCORE_THRESHOLD_KWS=0.75
+```
+
+### 本地配置
+
+新建 `configs/usecases/kws_asr.local.toml`，粘贴需要覆盖的项。Git 会忽略这个文件，修改只对下方指定的预设生效。
+
+```toml
+[variants.tflm_fvp_dedicated.build]
+input_path = "resources/kws_asr/samples/yes_no_go_stop.wav"
+```
+
+`build.model_path` 对应 KWS 模型。更换 ASR 模型时，在 `[variants.tflm_fvp_dedicated.build.cmake_options]` 设置 `kws_asr_MODEL_PATH_ASR`。
+
+```sh
+python mlek.py show kws_asr --variant tflm_fvp_dedicated
+```
+
+`show` 可核对合并后的配置。路径从仓库根目录解析，也可以填写本机绝对路径。
+
+> 下文保留模型与应用说明，以及手工构建或旧脚本的参考步骤。
+
 - [Keyword Spotting and Automatic Speech Recognition Code Sample](./kws_asr.md#keyword-spotting-and-automatic-speech-recognition-code-sample)
   - [Introduction](./kws_asr.md#introduction)
     - [Preprocessing and feature extraction](./kws_asr.md#preprocessing-and-feature-extraction)

@@ -1,5 +1,14 @@
 # YOLOv8 integration
 
+## 统一 CLI 使用指南
+
+这个固件目录供两个用例共用。选择对应指南查看预设、模型来源、首次运行和本地配置。
+
+- [手势检测](../../../../docs/sections/gesture_all_deployment.md#统一-cli-使用指南)支持 10 类静态模型和 33 类摄像头模型。
+- [COCO 检测](../../../../resources/coco_detection/README.md#统一-cli-使用指南)支持 80 类静态图片和摄像头检测。
+
+> 下文为共用的 C++ 前后处理、摄像头 HAL 和 CMake 选项说明。
+
 The MLEK-independent YOLOv8 pre-processing and post-processing API is kept in
 `source/lib/mlek/use_case/yolov8_detection`.
 

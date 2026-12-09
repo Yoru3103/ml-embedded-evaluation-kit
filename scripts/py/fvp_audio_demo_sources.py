@@ -182,8 +182,11 @@ class AudioSource:
                 count = self._remaining()
                 pcm = source.readframes(count)
                 if not pcm:
-                    if self.position < source.getnframes():
+                    if source.tell() < source.getnframes():
                         raise ValueError("Truncated WAV data")
+                    if getattr(self.options, "loop", False) and source.getnframes():
+                        source.rewind()
+                        continue
                     break
                 if len(pcm) % 2:
                     raise ValueError("Truncated PCM16 sample")
