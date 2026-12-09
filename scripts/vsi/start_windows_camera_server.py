@@ -13,6 +13,8 @@ if __name__ == "__main__":
     sys.dont_write_bytecode = True
     root = Path(__file__).resolve().parents[2]
     sys.path.insert(0, str(root / "scripts/py"))
+    import_module("mlek_cli.bootstrap").ensure_supported_python(
+        "scripts/vsi/start_windows_camera_server.py")
     try:
         sys.exit(import_module("mlek_cli.camera").camera_main(root))
     except (OSError, ValueError, subprocess.SubprocessError) as error:

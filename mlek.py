@@ -11,4 +11,5 @@ import sys
 if __name__ == "__main__":
     sys.dont_write_bytecode = True
     sys.path.insert(0, str(Path(__file__).resolve().parent / "scripts/py"))
+    import_module("mlek_cli.bootstrap").ensure_supported_python("mlek.py")
     sys.exit(import_module("mlek_cli.cli").main())
