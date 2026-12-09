@@ -146,9 +146,11 @@ class CliTests(unittest.TestCase):
     def test_every_reference_plan(self):
         """Plan every variant on every host without launching processes or changing files."""
         profiles = json.loads(self.invoke("list", "--json"))
-        self.assertEqual(set(profiles), {"img_class", "qrcode", "asr_zh", "tinystories"})
+        references = ("img_class", "qrcode", "asr_zh", "tinystories")
+        profiles = {name: profiles[name] for name in references}
         before = {p: p.read_bytes() for p in self.root.rglob("*") if p.is_file()}
         with patch("subprocess.Popen", side_effect=AssertionError("spawn in dry-run")), \
+                patch("shutil.which", return_value=None), \
                 patch("socket.create_connection", side_effect=AssertionError("probe in dry-run")):
             for name, meta in profiles.items():
                 for variant in meta["variants"]:
@@ -285,10 +287,13 @@ class CliTests(unittest.TestCase):
         (sectors / "images.txt").write_text("image addresses", encoding="utf-8")
         model = self.root / "fixture.pte"
         model.write_bytes(b"pte")
+        second = self.root / "second.tflite"
+        second.write_bytes(b"secondary model")
         info = {"status": "built", "use_case": ctx.usecase, "variant": cfg["variant"],
                 "configuration": {"TARGET_PLATFORM": "mps4", "TARGET_SUBSYSTEM": "sse-320",
                                   "FPGA_PLATFORM_SSE_320": "ON"},
-                "model_sha256": contract.sha256(model), "model_path": str(model)}
+                "model_sha256": contract.sha256(model), "model_path": str(model),
+                "additional_models": {str(second): contract.sha256(second)}}
         write_json(ctx.build_dir / "build-info.json", info)
         output = self.root / cfg["package"]["output_dir"]
         with patch("subprocess.run", side_effect=elf_tool), redirect_stdout(StringIO()):
@@ -297,6 +302,7 @@ class CliTests(unittest.TestCase):
             with ZipFile(archive) as bundle:
                 self.assertEqual(b"ddr", bundle.read("SOFTWARE/ddr.bin"))
                 self.assertEqual(b"segments", bundle.read("validation/elf-segments.txt"))
+                self.assertEqual(second.read_bytes(), bundle.read("model/second.tflite"))
                 manifest = json.loads(bundle.read("manifest.json"))
                 self.assertIs(manifest["binary_sections_verified"], True)
                 self.assertIs(manifest["board_execution_tested"], False)
@@ -304,6 +310,10 @@ class CliTests(unittest.TestCase):
             self.assertIn(contract.sha256(archive), checksum)
             checksums = (output / "SHA256SUMS.txt").read_text(encoding="utf-8")
             self.assertIn(contract.sha256(model), checksums)
+            second.write_bytes(b"changed secondary model")
+            with self.assertRaisesRegex(ValueError, "Model changed"):
+                package_runner.package(ctx)
+            second.write_bytes(b"secondary model")
             model.write_bytes(b"changed")
             with self.assertRaisesRegex(ValueError, "Model changed"):
                 package_runner.package(ctx)

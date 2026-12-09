@@ -69,8 +69,29 @@ class Context:
 
     @property
     def firmware(self) -> Path:
-        """Locate the linked firmware image."""
-        return self.build_dir / "bin" / f"mlek_{self.usecase}.axf"
+        """Locate the linked firmware image or native executable."""
+        suffix = ".axf"
+        if self.cfg["build"]["target_platform"] == "native":
+            suffix = ".exe" if self.windows else ""
+        return self.build_dir / "bin" / f"mlek_{self.usecase}{suffix}"
+
+    @property
+    def dynamic_model(self) -> bool:
+        """Identify an inference runner that loads its model into FVP memory."""
+        return self.usecase == "inference_runner" and self.cmake_enabled(
+            "inference_runner_DYNAMIC_MEM_LOAD_ENABLED")
+
+    def cmake_enabled(self, key: str) -> bool:
+        """Read a boolean CMake option from TOML or a CLI override.
+
+        :param key: CMake option name.
+        :returns:   Whether the option is enabled.
+        """
+        options = self.cfg["build"].get("cmake_options", {})
+        value = options.get(key, False)
+        if isinstance(value, (bool, int, float)):
+            return bool(value)
+        return str(value).upper() in ("ON", "YES", "TRUE", "Y", "1")
 
     @property
     def jobs(self) -> int:
@@ -98,6 +119,8 @@ class Context:
 
     def toolchain(self) -> tuple[str, str]:
         """Return the toolchain filename and binary directory."""
+        if self.cfg["build"]["target_platform"] == "native":
+            return "native-gcc.cmake", ""
         return resolve_toolchain(self.cfg["platform"], self.cfg["build"]["toolchain"],
                                  self.cfg["machine"])
 

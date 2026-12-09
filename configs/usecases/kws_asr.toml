@@ -1,0 +1,138 @@
+# SPDX-FileCopyrightText: Copyright 2026 Arm Limited and/or its affiliates
+# <open-source-office@arm.com>
+# SPDX-License-Identifier: Apache-2.0
+
+[meta]
+name = "kws_asr"
+use_case_dir = "kws_asr"
+description = "MicroNet keyword spotting followed by Wav2Letter recognition"
+category = "upstream"
+default_variant = "tflm_fvp_dedicated"
+
+[setup]
+environment = "tflm"
+use_default_resources = true
+default_resource_use_case = ""
+additional_npu_configs = ["ethos-u85-1024:Dedicated_Sram"]
+extra_requirements = []
+onnx2tf_venv = false
+
+[model]
+mode = "default_resource"
+source_model = "resources_downloaded/kws_asr/kws_micronet_m_vela_Z1024_Dedicated_Sram.tflite"
+output_dir = ""
+contract_file = ""
+format = "tflm"
+memory_mode = "Dedicated_Sram"
+accelerator_config = "ethos-u85-1024"
+system_config = "Ethos_U85_SYS_DRAM_Mid_1024"
+vela_config = "scripts/vela/default_vela.ini"
+arena_cache_size = 262144
+extra_args = []
+linux_only = false
+
+[model.windows]
+source_model = "resources_downloaded/windows/kws_asr/kws_micronet_m_vela_Z1024_Dedicated_Sram.tflite"
+
+[build]
+framework = "tflm"
+target_platform = "mps4"
+target_subsystem = "sse-320"
+deployment = "fvp"
+build_type = "Release"
+toolchain = "gnu"
+npu_enabled = true
+npu_id = "U85"
+npu_config_id = "Z1024"
+memory_mode = "Dedicated_Sram"
+cache_size_kib = 256
+timing_adapter_enabled = true
+ta_config_file = "scripts/cmake/timing_adapter/ta_config_u85_sys_dram_mid.cmake"
+pmu_group = ""
+activation_buf_sz = "0x00200000"
+use_single_input = true
+interactive_mode = false
+cpu_profile_enabled = true
+display_enabled = true
+semihosting_enabled = false
+vsi_enabled = false
+model_path = ""
+input_path = "resources/kws_asr/samples/yes_no_go_stop.wav"
+labels_path = ""
+build_dir = ""
+from_contract = false
+
+[build.windows]
+toolchain = "atfe"
+
+[build.cmake_options]
+kws_asr_LABELS_TXT_FILE_KWS = "resources/kws_asr/labels/micronet_kws_labels.txt"
+kws_asr_LABELS_TXT_FILE_ASR = "resources/kws_asr/labels/labels_wav2letter.txt"
+kws_asr_MODEL_PATH_ASR = "resources_downloaded/kws_asr/wav2letter_pruned_int8_vela_Z1024_Dedicated_Sram.tflite"
+
+[build.cmake_options.windows]
+kws_asr_MODEL_PATH_ASR = "resources_downloaded/windows/kws_asr/wav2letter_pruned_int8_vela_Z1024_Dedicated_Sram.tflite"
+
+[run]
+mode = "static"
+fast = false
+headless = false
+timeout_seconds = 0
+vsi_resize_mode = "crop"
+vsi_capture_on_space = false
+button_capture = false
+uart_port = 5000
+audio_source = "mic"
+extra_fvp_args = []
+
+[package]
+enabled = false
+board_config = "MB/HBI0376B/FI101"
+bundle_host_scripts = []
+output_dir = ""
+
+[send]
+mode = "none"
+protocol_demo = ""
+baud_rate = 115200
+
+[variants.tflm_fvp_dedicated]
+description = "TFLM on FVP with 256 KiB Dedicated SRAM"
+
+[variants.tflm_fpga_dedicated]
+description = "TFLM on FPGA with 256 KiB Dedicated SRAM"
+
+[variants.tflm_fpga_dedicated.build]
+deployment = "fpga"
+
+[variants.tflm_fpga_dedicated.package]
+enabled = true
+
+[variants.tflm_fpga_shared]
+description = "TFLM on FPGA with Shared SRAM"
+
+[variants.tflm_fpga_shared.setup]
+additional_npu_configs = ["ethos-u85-1024:Shared_Sram"]
+
+[variants.tflm_fpga_shared.model]
+source_model = "resources_downloaded/kws_asr/kws_micronet_m_vela_Z1024_Shared_Sram.tflite"
+memory_mode = "Shared_Sram"
+arena_cache_size = 0
+
+[variants.tflm_fpga_shared.model.windows]
+source_model = "resources_downloaded/windows/kws_asr/kws_micronet_m_vela_Z1024_Shared_Sram.tflite"
+
+[variants.tflm_fpga_shared.build]
+deployment = "fpga"
+memory_mode = "Shared_Sram"
+cache_size_kib = 0
+activation_buf_sz = "0x00400000"
+
+[variants.tflm_fpga_shared.build.cmake_options]
+kws_asr_MODEL_PATH_ASR = "resources_downloaded/kws_asr/wav2letter_pruned_int8_vela_Z1024_Shared_Sram.tflite"
+
+[variants.tflm_fpga_shared.build.cmake_options.windows]
+kws_asr_MODEL_PATH_ASR = "resources_downloaded/windows/kws_asr/wav2letter_pruned_int8_vela_Z1024_Shared_Sram.tflite"
+
+[variants.tflm_fpga_shared.package]
+enabled = true

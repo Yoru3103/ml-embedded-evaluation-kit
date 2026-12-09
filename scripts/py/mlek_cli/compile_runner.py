@@ -3,11 +3,14 @@
 # SPDX-License-Identifier: Apache-2.0
 """Dispatch to repository exporters and publish the compile-to-build handoff."""
 
+import os
 import shlex
 
 from .config import resolve
 from .contract import contract_path, load_contract, planned_artifact, publish
 from .runtime import Command, Context, write_json
+
+LINUX_MODEL_MODES = ("export_model", "hand_pose_pt2e", "asr_zh", "qrcode_qoperator")
 
 
 def options(model: dict, mapping: dict) -> Command:
@@ -75,7 +78,9 @@ def adapter(model: dict) -> Command:
                        "format": "--format", "accelerator_config": "--target",
                        "memory_mode": "--memory-mode", "system_config": "--system-config"}),
         "hand_pose_pt2e": (["scripts/py/requantize_hand_pose.py"],
-                           {"source_model": "--weights", "output_dir": "--output"}),
+                           {"source_model": "--weights", "output_dir": "--output",
+                            "calibration_list": "--calibration-list",
+                            "vela_config": "--vela-ini"}),
         "pico_face": (["-m", "mlek_tools.pico_face.export"],
                       {"source_model": "--checkpoints", "output_dir": "--output",
                        "vela_config": "--vela-config", "memory_mode": "--memory-mode"}),
@@ -93,8 +98,7 @@ def compile_model(ctx: Context):
     build = ctx.cfg["build"]
     mode = model["mode"]
     artifact = build.get("model_path") or model.get("source_model", "")
-    linux_only = mode in ("export_model", "hand_pose_pt2e", "asr_zh", "qrcode_qoperator")
-    if ctx.windows and (model.get("linux_only") or linux_only):
+    if ctx.windows and (model.get("linux_only") or mode in LINUX_MODEL_MODES):
         linux_plan(ctx)
         return
     if mode == "default_resource":
@@ -105,6 +109,12 @@ def compile_model(ctx: Context):
     if mode == "external":
         publish(ctx, ctx.root / (model.get("source_model") or artifact))
         return
+    if mode == "fastcache" and ctx.cfg["meta"]["name"] == "gesture_detection":
+        gesture_fastcache(ctx)
+        return
+    if mode == "hand_pose_pt2e" and model.get("vela_config"):
+        ctx.require(ctx.root / model["vela_config"],
+                    "Supply the hand-pose Vela INI with Ethos_U85_SYS_DRAM_1024")
     args = adapter(model)
     if ctx.args.jobs and mode in ("export_model", "hand_pose_pt2e"):
         args.extend(["--threads", ctx.args.jobs])
@@ -112,14 +122,38 @@ def compile_model(ctx: Context):
         args.extend(["--cache-kib", build["cache_size_kib"]])
     if mode != "export_model" and not ctx.dry:
         write_json(contract_path(ctx), {"status": "started"})
+    paths = [ctx.root / ("scripts/py" if mode == "pico_face" else "scripts")]
+    if mode == "hand_pose_pt2e" and model.get("pt2pte_path"):
+        paths.append(ctx.root / model["pt2pte_path"])
     ctx.run([ctx.python(), *args, *model.get("extra_args", [])],
-            {"PYTHONPATH": str(ctx.root / ("scripts/py" if mode == "pico_face" else "scripts"))})
+            {"PYTHONPATH": os.pathsep.join(map(str, paths))})
     if mode == "export_model":
         path = contract_path(ctx)
         ctx.require(path, "Inspect the exporter's output directory")
         if not ctx.dry:
             load_contract(path, model, build)
         return
+    publish(ctx, planned_artifact(ctx))
+
+
+def gesture_fastcache(ctx: Context):
+    """Recompile the 10-class checkpoint with the gesture-specific cache script.
+
+    :param ctx: Invocation.
+    """
+    model = ctx.cfg["model"]
+    settings = {"accelerator_config": "ethos-u85-1024", "memory_mode": "Dedicated_Sram",
+                "system_config": "Ethos_U85_SYS_DRAM_Mid_1024", "format": "pte",
+                "vela_config": "scripts/vela/default_vela.ini"}
+    for key, value in settings.items():
+        if model.get(key) != value:
+            raise ValueError(f"Gesture fast-cache uses model.{key}={value}")
+    env = {"FASTCACHE_ROOT": str(ctx.root / model["output_dir"]), "MLEK_VENV": str(ctx.venv()),
+           "PT_SOURCE": str(ctx.root / model["source_model"])}
+    if not ctx.dry:
+        write_json(contract_path(ctx), {"status": "started"})
+    ctx.run(["bash", "scripts/compile_gesture_fastcache.sh", "pte",
+             ctx.cfg["build"]["cache_size_kib"]], env)
     publish(ctx, planned_artifact(ctx))
 
 

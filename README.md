@@ -1,6 +1,9 @@
 
 # Arm® ML Embedded Evaluation Kit
 
+> Use `mlek.py` to prepare models, build firmware, and run demos on Windows, Linux, or WSL.
+> See the [unified CLI quick start and camera guide (中文)](docs/sections/unified_cli.md).
+
 ## Overview
 
 The ML Embedded Evaluation Kit provides a range of ready-to-use machine learning (ML) applications for users to develop ML workloads running on the Arm® Ethos-U NPU and

@@ -1,0 +1,252 @@
+<!--
+SPDX-FileCopyrightText: Copyright 2026 Arm Limited and/or its affiliates <open-source-office@arm.com>
+SPDX-License-Identifier: Apache-2.0
+-->
+
+# 统一命令行 `mlek.py`
+
+`mlek.py` 将资源准备、模型编译、固件构建、运行和 FPGA 打包串成同一套命令。一个业务用例
+可以包含多个 variant，分别指定框架、目标、片上内存和输入方式。
+
+## 快速上手（3 步跑通）
+
+1. 拉取代码和子模块，然后进入仓库根目录。
+
+   ```sh
+   git clone --recurse-submodules https://git.gitlab.arm.com/artificial-intelligence/ethos-u/ml-embedded-evaluation-kit.git
+   cd ml-embedded-evaluation-kit
+   ```
+
+   如果已有当前分支的检出，进入该目录后执行 `git submodule update --init --recursive`。
+
+2. 将 `configs/machine.example.toml` 复制为 `configs/machine.local.toml`。填写本机的交叉编译器
+   `bin` 目录及 Corstone-320 FVP 可执行文件路径。Linux/WSL 使用
+   `cp configs/machine.example.toml configs/machine.local.toml`，PowerShell 使用
+   `Copy-Item configs/machine.example.toml configs/machine.local.toml`。准备 Python 3.10–3.12，
+   其中 Python 3.10 运行 CLI 前需安装 `tomli`。工具安装详见
+   [构建文档](building.md)和 [Windows 构建指南](windows.md)。
+
+3. 先试用带默认下载资源的图像分类，然后将 `img_class` 换为所需用例。
+
+   ```sh
+   python mlek.py all img_class --run
+   ```
+
+   `all` 依序执行 `setup`、`compile` 和 `build`。`--run` 追加运行阶段。对于 FPGA，
+   使用对应 variant 和 `--package` 生成 SD 卡文件，再将固件加载到板上。自定义模型需按
+   `show` 中的路径准备权重、预编译模型及标签等文件。下列命令分别列出目录、查看生效配置和预览
+   构建命令。通用入口为 `python mlek.py all <usecase> --run`。Linux 上可使用 `python3`。
+
+   ```sh
+   python mlek.py list
+   python mlek.py show img_class --variant tflm_fvp
+   python mlek.py build img_class --variant tflm_fvp --dry-run
+   ```
+
+## 三层配置
+
+| 文件 | 用途 |
+| --- | --- |
+| `configs/machine.local.toml` | 本机工具链、FVP、默认并行数、VSI 地址和摄像头编号。默认值来自 `machine.example.toml`。 |
+| `configs/usecases/<usecase>.toml` | 版本控制中的用例主配置，包括模型、固件、运行方式和命名 variants。 |
+| `configs/usecases/<usecase>.local.toml` | 个人覆盖，例如模型路径、端口或特定 variant 的配置。此文件已被 Git 忽略。 |
+
+CLI 先合并本机设置，再应用用例主配置、所选 variant、个人配置和个人 variant。`[*.windows]`、
+`[*.linux]` 和 `[*.wsl]` 指定平台覆盖，WSL 先继承 Linux 层。每次命令可用一个或多个
+`--set section.key=value` 临时覆盖最终值。路径可相对于仓库根目录，绝对路径也可用。
+涉及模型的覆盖应在 `compile`、`build` 及对应运行命令中保持一致。
+
+```toml
+# configs/usecases/coco_detection.local.toml
+[model]
+source_model = "resources_downloaded/coco_detection/source/best_int8.tflite"
+
+[variants.vsi_camera.run]
+vsi_port = 6000
+```
+
+```sh
+python mlek.py show coco_detection --variant vsi_camera --set run.vsi_port=6002
+```
+
+默认固件位于 `build/<usecase>/<variant>/bin/`，编译产物及模型合同位于
+`build/models/<usecase>/<variant>/`，部分用例在配置中指定了其他路径。切换主机或工具链时，
+可用 `build.build_dir` 为每套工具链指定独立目录，避免复用其他主机的 CMake 缓存。
+
+## Windows、Linux 和 WSL
+
+CLI 通过 Python 主机平台识别原生 Windows，在 Linux 上通过 `WSL_DISTRO_NAME` 或内核版本中的
+Microsoft 标识识别 WSL。用 `--platform linux|wsl|windows` 可显式选择配置层和命令生成方式，
+常用于 `show` 和 `--dry-run`。实际执行时应在对应主机运行命令。
+
+Windows 的 `setup` 通过 Python 3.12 准备和维护以下环境。
+
+| 环境 | 用途 |
+| --- | --- |
+| `resources_downloaded/windows/env` | TFLM、Vela、代码生成和对应的主机辅助程序 |
+| `resources_downloaded/windows-executorch/env` | ExecuTorch、PTE 检查、代码生成和对应的主机辅助程序 |
+| `resources_downloaded/windows-tools/env` | CMake、Ninja |
+
+Windows 上 TFLM 使用 AC6 或 ATFE，ExecuTorch 使用 ATFE 或 GNU。用例通常默认 ATFE，可在
+`[build.windows]` 设置 `toolchain`。Linux/WSL 通常使用 GNU 交叉工具链及
+`resources_downloaded/env`。MiniMind2 使用 ATFE，阶段分析需要 Arm LLVM 链接器。
+需要 onnx2tf 的 variant 可在 Linux/WSL 准备独立的
+`resources_downloaded/env-onnx2tf`。CPU 版 `ad --variant native` 使用 Linux/WSL 主机的
+GCC，直接运行生成的主机程序。
+
+Windows 可原生执行 Vela，例如 `python mlek.py compile coco_detection --variant tflm_fvp_dedicated`。
+PT2E、onnx2tf 和 `asr_zh` 导出在 Linux/WSL 执行，Windows 上相关编译模式会打印 WSL 命令。
+在 WSL 中进入同一仓库，准备配置指定的模型、校准文件和工具环境后运行以下示例。
+分别维护两个检出时，将生成的模型与合同一起复制，再在 Windows 执行 `build`。
+
+```sh
+python3 mlek.py setup hand_pose --variant pte_fvp_dedicated --platform wsl
+python3 mlek.py compile hand_pose --variant pte_fvp_dedicated --platform wsl \
+  --set model.pt2pte_path=/path/to/pt2pte-toolchain/src model.vela_config=/path/to/vela.ini
+python3 mlek.py setup gesture_detection --variant fastcache_384k --platform wsl
+python3 mlek.py compile gesture_detection --variant fastcache_384k --platform wsl
+python3 mlek.py setup qrcode --variant pte_fvp_dedicated --platform wsl
+python3 mlek.py compile qrcode --variant pte_fvp_dedicated --platform wsl
+python3 mlek.py setup asr_zh --variant zh_fvp_dedicated --platform wsl
+python3 mlek.py compile asr_zh --variant zh_fvp_dedicated --platform wsl \
+  --set model.mode=asr_zh model.sub_action=prepare model.source_model=/path/to/zipformer
+```
+
+`hand_pose` 的 PT2E 导出依赖支持 `pose_output="split"` 与 `load_image_list` 的
+`pt2pte-toolchain` 版本，并使用包含 `Ethos_U85_SYS_DRAM_1024` 的 Vela INI。
+用 `model.pt2pte_path`、`model.vela_config`、`model.source_model` 和
+`model.calibration_list` 分别指定工具源码、INI、权重和校准清单。
+`asr_zh` 的常规配置读取预编译 PTE。上例切换到导出模式，需要准备 Zipformer 源模型和导出器
+依赖。使用配套模型文件时需匹配版本，例如 MiniMind2 的 tokenizer 和 128-token
+PTE 的 KV 偏移。默认配置中的 128-token 激活池为 `0x001B0000`，64-token 使用 `0x00180000`。
+详见 [MiniMind2 部署说明](../../source/app/use_case/minimind2_small/README.md)。
+
+使用 onnx2tf 从 ONNX 导出 QR TFLite 时，在 WSL 中运行以下命令。提供与默认二维码尺寸和
+校准数据匹配的 ONNX 文件。对模型尺寸或校准路径的自定义设置可写入个人配置。
+
+```sh
+python3 mlek.py setup qrcode --variant tflm_fvp_dedicated --platform wsl \
+  --set setup.onnx2tf_venv=true 'setup.extra_packages=["onnx","onnxruntime","ai-edge-litert"]'
+python3 mlek.py compile qrcode --variant tflm_fvp_dedicated --platform wsl \
+  --set model.mode=export_model model.source_model=/path/to/best.onnx \
+  'model.extra_args=["--tflite-backend","onnx2tf"]'
+```
+
+## WSL + Windows 摄像头 VSI 采集
+
+原生 Windows 和原生 Linux 的摄像头服务与 FVP 位于同一个主机系统。`mlek.py run` 会启动本机
+服务并在退出时清理。WSL 中运行的 Linux FVP 位于 WSL 虚拟环境，Windows 摄像头通常未作为
+Linux 视频设备暴露。由 Windows 打开摄像头并提供 VSI 帧，WSL 通过 TCP 读取。
+
+先在 WSL 准备并构建目标 variant。首次在 Windows 使用摄像头时，先准备摄像头依赖
+（可执行该 variant 的 `setup`）。Windows 原生 FVP 若需要 Python 扩展模块，在本机配置中
+填写 `machine.windows.fvp_python_extensions`，指向 Python 3.9 的 `DLLs` 目录。
+使用 KEY0 的 variant 还需要支持按键的 FVP。参见 [VSI 示例说明](../../scripts/vsi/README.md)。
+
+**第 1 步，在 Windows 启动摄像头服务。** 按需将下例中的用例和 variant 替换成
+`--usecase <name> --variant <variant>` 所指的实际名称。
+
+```powershell
+python scripts/vsi/start_windows_camera_server.py --usecase gesture_detection --variant vsi_camera_letterbox --preview
+```
+
+**第 2 步，在 WSL 启动已构建的 FVP 固件。**
+
+```sh
+python mlek.py run gesture_detection --variant vsi_camera_letterbox
+```
+
+等待 Windows 端报告监听成功。按键 variant 在 FVP 窗口点按 KEY0 采集一帧，`vsi_camera_fast`
+由固件自动采集。摄像头服务默认监听 TCP 6000，两个终端须使用相同端口。可在 Windows 端传
+`--port 6002`，并在 WSL 端设置 `--set run.vsi_port=6002`。如防火墙拦截，在 Windows
+Defender 防火墙中为实际监听端口添加允许入站的 TCP 规则，并将来源范围限定于 WSL 网络。
+使用组织管理的策略时，检查该规则和适用的 Hyper-V 防火墙策略。
+
+- **NAT 模式**。保持 `vsi_host` 为空，CLI 会通过 `ip -4 route show default` 取得 Windows
+  网关。也可将 Windows 的 WSL `vEthernet` 地址写入 `[machine.wsl]` 下的 `vsi_host`。
+- **Mirrored 模式**。在 Windows 的 `%USERPROFILE%\.wslconfig` 的 `[wsl2]` 中设置
+  `networkingMode=mirrored`，执行 `wsl --shutdown` 后重启 WSL。在
+  `configs/machine.local.toml` 中指定环回地址。
+  [Microsoft WSL 网络说明](https://learn.microsoft.com/windows/wsl/networking)
+
+  ```toml
+  [machine.wsl]
+  vsi_host = "127.0.0.1"
+  ```
+
+- **认证**。Windows 辅助程序对非环回监听使用 `VSI_VIDEO_AUTHKEY`，未设置时会在共享检出的
+  `resources_downloaded/.vsi-camera-key` 中生成随机密钥。WSL 读取同一文件。如果两端使用
+  各自的检出，在两端终端中分别将 `VSI_VIDEO_AUTHKEY` 设为同一个私有值。
+- **图像缩放**。通常让辅助程序从同一个 variant 读取 `run.vsi_resize_mode`。
+  `--resize-mode crop` 裁剪后缩放，`--resize-mode letterbox` 保留长宽比并填充。
+  手动覆盖时，摄像头、`run.vsi_resize_mode` 和固件的 `build.resize_mode` 应一致。
+  普通摄像头 variant 使用 `crop`，`gesture_detection/vsi_camera_letterbox` 使用
+  `letterbox`。
+
+## 18 个业务用例速查
+
+| 用例 | `source/app/use_case/` 目录 | 常用 variant | 典型命令 |
+| --- | --- | --- | --- |
+| `ad` | `ad` | `tflm_fvp_dedicated`、`native` | `python mlek.py all ad --variant native --run` |
+| `asr` | `asr` | `tflm_fvp_dedicated`、`conformer_uart_fvp` | `python mlek.py all asr --variant tflm_fvp_dedicated --run` |
+| `asr_zh` | `asr_zh` | `zh_fvp_dedicated`、`vsi_audio` | `python mlek.py all asr_zh --variant zh_fvp_dedicated --run` |
+| `coco_detection` | `yolov8_detection` | `tflm_fvp_dedicated`、`vsi_camera` | `python mlek.py all coco_detection --variant tflm_fvp_dedicated --run` |
+| `gesture_detection` | `yolov8_detection` | `pte_fvp_dedicated`、`vsi_camera_letterbox` | `python mlek.py all gesture_detection --variant pte_fvp_dedicated --run` |
+| `hand_pose` | `yolov8_pose` | `pte_fvp_dedicated`、`semihost_fvp` | `python mlek.py all hand_pose --variant semihost_fvp --run` |
+| `img_class` | `img_class` | `tflm_fvp`、`vsi_camera` | `python mlek.py all img_class --run` |
+| `inference_runner` | `inference_runner` | `tflm_fvp_dedicated`、`tflm_fvp_dynamic` | `python mlek.py all inference_runner --variant tflm_fvp_dynamic --run` |
+| `kws` | `kws` | `tflm_fvp_dedicated`、`tflm_fpga_shared` | `python mlek.py all kws --variant tflm_fpga_shared --package` |
+| `kws_asr` | `kws_asr` | `tflm_fvp_dedicated`、`tflm_fpga_shared` | `python mlek.py all kws_asr --run` |
+| `kws_zh` | `kws_zh` | `fvp_dedicated`、`uart_fpga` | `python mlek.py all kws_zh --variant fvp_dedicated --run` |
+| `minimind2_small` | `minimind2_small` | `test_fvp_ctx64`、`demo_fvp_ctx128` | `python mlek.py all minimind2_small --variant demo_fvp_ctx128 --run` |
+| `noise_reduction` | `noise_reduction` | `tflm_fvp_dedicated`、`fvp_save_wav` | `python mlek.py all noise_reduction --variant fvp_save_wav --run` |
+| `object_detection` | `object_detection` | `tflm_fvp_dedicated`、`tflm_fpga_shared` | `python mlek.py all object_detection --run` |
+| `pico_face` | `pico_face` | `fvp_preview_8step`、`fpga_uart_image` | `python mlek.py all pico_face --variant fvp_preview_8step --run` |
+| `qrcode` | `qrcode` | `pte_fvp_dedicated`、`semihost_fvp` | `python mlek.py all qrcode --variant semihost_fvp --run` |
+| `tinystories` | `tinystories` | `test_fvp`、`demo_fvp` | `python mlek.py all tinystories --variant test_fvp --run` |
+| `vww` | `vww` | `tflm_fvp_dedicated`、`tflm_fpga_shared` | `python mlek.py all vww --run` |
+
+`inference_runner/tflm_fvp_dynamic` 在启动 FVP 时加载模型，可通过
+`--set build.input_path=path/to/input.bin` 同时加载按输入顺序打包的张量。
+`noise_reduction/fvp_save_wav` 将 `denoised_*.wav` 写入固件构建目录。
+
+## 常驻交互与 `send`
+
+静态 variant 处理固件内置样本，VSI 摄像头和音频 variant 通过主机服务接收数据。
+Semihost 文件和 UART 文件 variant 会常驻等待请求，另开终端执行 `send`，并选择与正在运行的
+固件相同的 variant。
+
+- **FVP Semihost**。先执行 `python mlek.py run hand_pose --variant semihost_fvp`，再发送图片。
+  `send` 将请求写入该固件构建目录的 `demo-input/`。支持摄像头的 variant 可用 `camera`
+  代替文件路径。
+
+  ```sh
+  python mlek.py send hand_pose resources/yolov8_pose/samples/test03.jpg --variant semihost_fvp
+  ```
+
+- **FVP UART**。先执行 `python mlek.py run asr --variant conformer_uart_fvp`，再将 WAV 发送到
+  FVP 显示的 UART0 TCP 端口。以下示例使用默认的 5000。
+
+  ```sh
+  python mlek.py send asr resources/asr/samples/another_door.wav --variant conformer_uart_fvp --port TCP --host 127.0.0.1:5000
+  ```
+
+- **FPGA UART**。使用板卡 variant 完成构建和 `package`，将生成的固件加载到 MPS4，
+  在 Windows 上用 `--port COMx` 连接对应串口。先关闭占用该串口的终端程序。
+  Pico-face 的 `send` 会接收设备生成的图像，位置参数是主机文件名，输出位于
+  `build/logs/pico_face_logs/out/`。
+
+  ```powershell
+  python mlek.py send kws_zh resources/kws_zh/samples/01_hi_xiaowen.wav --variant uart_fpga --port COM5
+  python mlek.py send pico_face output.png --variant fpga_uart_image --port COM5
+  ```
+
+- **LLM 对话**。MiniMind2 和 TinyStories 的 demo 使用各自的 UART 对话协议。在 FVP 启动后连接
+  `run.uart_port`，在 FPGA 上使用串口客户端。参见 [MiniMind2 客户端](../../source/app/use_case/minimind2_small/README.md)
+  和 [TinyStories 用例](../../source/app/use_case/tinystories/README.md)。
+
+## 向后兼容
+
+原有 `.sh`、`.ps1`、`set_up_default_resources.py`、`build_default.py` 和
+`scripts/export_*.py` 完整保留，仍可按原有文档独立运行。它们也是核对统一 CLI 中模型、
+参数和板卡行为的基线。

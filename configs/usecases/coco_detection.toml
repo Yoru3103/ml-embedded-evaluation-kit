@@ -1,0 +1,176 @@
+# SPDX-FileCopyrightText: Copyright 2026 Arm Limited and/or its affiliates
+# <open-source-office@arm.com>
+# SPDX-License-Identifier: Apache-2.0
+
+[meta]
+name = "coco_detection"
+use_case_dir = "yolov8_detection"
+description = "80-class COCO YOLOv8 detection"
+category = "vision"
+default_variant = "tflm_fvp_dedicated"
+
+[setup]
+environment = "tflm"
+use_default_resources = false
+default_resource_use_case = ""
+additional_npu_configs = []
+extra_requirements = []
+onnx2tf_venv = false
+
+[model]
+mode = "vela"
+source_model = "resources_downloaded/coco_detection/source/best_int8.tflite"
+output_dir = ""
+contract_file = ""
+format = "tflm"
+memory_mode = "Dedicated_Sram"
+accelerator_config = "ethos-u85-1024"
+system_config = "Ethos_U85_SYS_DRAM_Mid_1024"
+vela_config = "scripts/vela/default_vela.ini"
+arena_cache_size = 393216
+extra_args = ["--show-cpu-operations", "--cop-format=COP1"]
+linux_only = false
+
+[build]
+framework = "tflm"
+target_platform = "mps4"
+target_subsystem = "sse-320"
+deployment = "fvp"
+build_type = "Release"
+toolchain = "gnu"
+npu_enabled = true
+npu_id = "U85"
+npu_config_id = "Z1024"
+memory_mode = "Dedicated_Sram"
+cache_size_kib = 384
+timing_adapter_enabled = true
+ta_config_file = "scripts/cmake/timing_adapter/ta_config_u85_sys_dram_mid.cmake"
+pmu_group = ""
+activation_buf_sz = "0x00200000"
+use_single_input = true
+interactive_mode = false
+cpu_profile_enabled = true
+display_enabled = true
+semihosting_enabled = false
+vsi_enabled = false
+model_path = ""
+input_path = "resources/coco_detection/samples/000000058350.jpg"
+labels_path = "resources/coco_detection/coco128.yaml"
+build_dir = ""
+from_contract = true
+image_size = 256
+num_classes = 80
+resize_mode = "crop"
+
+[build.windows]
+toolchain = "atfe"
+
+[build.cmake_options]
+BUILD_FVP_TESTS = false
+yolov8_detection_CAMERA_INPUT = false
+yolov8_detection_BUTTON_CAPTURE = false
+yolov8_detection_DISPLAY_DOWNSCALE = 2
+yolov8_detection_NMS_THRESHOLD = 0.45
+yolov8_detection_MAX_DETECTIONS = 20
+yolov8_detection_INPUT_IS_GRAYSCALE = false
+yolov8_detection_BOX_COORDINATES = "normalized"
+yolov8_detection_SCORE_THRESHOLD = 0.1
+yolov8_detection_OBB = false
+
+[run]
+mode = "static"
+fast = false
+headless = false
+timeout_seconds = 0
+vsi_resize_mode = "crop"
+vsi_capture_on_space = false
+button_capture = false
+uart_port = 5000
+audio_source = "mic"
+extra_fvp_args = []
+
+[package]
+enabled = false
+board_config = "MB/HBI0376B/FI101"
+bundle_host_scripts = []
+output_dir = ""
+
+[send]
+mode = "none"
+protocol_demo = ""
+baud_rate = 115200
+
+[variants.tflm_fvp_dedicated]
+description = "256x256 COCO TFLite compiled with Vela"
+
+[variants.tflm_fpga_dedicated]
+description = "Vela-compiled COCO detector on FPGA"
+
+[variants.tflm_fpga_dedicated.build]
+deployment = "fpga"
+
+[variants.tflm_fpga_dedicated.package]
+enabled = true
+
+[variants.vsi_camera]
+description = "COCO VSI camera triggered by KEY0"
+
+[variants.vsi_camera.setup]
+extra_requirements = ["scripts/windows/requirements-qrcode-camera.txt"]
+
+[variants.vsi_camera.build]
+vsi_enabled = true
+timing_adapter_enabled = true
+resize_mode = "crop"
+
+[variants.vsi_camera.build.cmake_options]
+yolov8_detection_CAMERA_INPUT = true
+yolov8_detection_BUTTON_CAPTURE = true
+
+[variants.vsi_camera.run]
+mode = "vsi_video"
+fast = false
+button_capture = true
+vsi_resize_mode = "crop"
+
+[variants.vsi_camera_fast]
+description = "COCO VSI camera with automatic fast capture"
+
+[variants.vsi_camera_fast.setup]
+extra_requirements = ["scripts/windows/requirements-qrcode-camera.txt"]
+
+[variants.vsi_camera_fast.build]
+vsi_enabled = true
+timing_adapter_enabled = false
+resize_mode = "crop"
+
+[variants.vsi_camera_fast.build.cmake_options]
+yolov8_detection_CAMERA_INPUT = true
+yolov8_detection_BUTTON_CAPTURE = false
+
+[variants.vsi_camera_fast.run]
+mode = "vsi_video"
+fast = true
+button_capture = false
+vsi_resize_mode = "crop"
+
+[variants.pte_fvp_dedicated]
+description = "Precompiled COCO PTE on FVP"
+
+[variants.pte_fvp_dedicated.setup]
+environment = "executorch"
+
+[variants.pte_fvp_dedicated.model]
+mode = "external"
+format = "pte"
+extra_args = []
+source_model = "resources_downloaded/coco_detection/exported_pte/pte_Dedicated_Sram/best.pte"
+
+[variants.pte_fvp_dedicated.build]
+framework = "executorch"
+activation_buf_sz = "0x00300000"
+resize_mode = "letterbox"
+
+[variants.pte_fvp_dedicated.build.cmake_options]
+yolov8_detection_INFER_LAYOUT_FROM_SHAPE = true
+yolov8_detection_ET_METHOD_MEMORY_IN_DDR = true

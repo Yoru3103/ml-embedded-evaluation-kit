@@ -1,0 +1,158 @@
+# SPDX-FileCopyrightText: Copyright 2026 Arm Limited and/or its affiliates
+# <open-source-office@arm.com>
+# SPDX-License-Identifier: Apache-2.0
+
+[meta]
+name = "pico_face"
+use_case_dir = "pico_face"
+description = "ExecuTorch DiT and VAE face image generation"
+category = "vision"
+default_variant = "fvp_dedicated"
+
+[setup]
+environment = "executorch"
+use_default_resources = false
+default_resource_use_case = ""
+additional_npu_configs = []
+extra_requirements = []
+onnx2tf_venv = false
+
+[setup.windows]
+extra_packages = ["tosa-tools==2026.5.0", "ml-dtypes==0.5.1"]
+
+[model]
+mode = "pico_face"
+source_model = "../arm-pico-face/CMSIS-Executorch/model/pico_faces"
+output_dir = "resources_downloaded/pico_face/u85-1024-dedicated-384k"
+contract_file = ""
+format = "pte"
+memory_mode = "Dedicated_Sram"
+accelerator_config = "ethos-u85-1024"
+system_config = "Ethos_U85_SYS_DRAM_Mid_1024"
+vela_config = "scripts/vela/default_vela.ini"
+arena_cache_size = 393216
+extra_args = ["--variant", "m3_long_cfg"]
+linux_only = false
+
+[build]
+framework = "executorch"
+target_platform = "mps4"
+target_subsystem = "sse-320"
+deployment = "fvp"
+build_type = "Release"
+toolchain = "gnu"
+npu_enabled = true
+npu_id = "U85"
+npu_config_id = "Z1024"
+memory_mode = "Dedicated_Sram"
+cache_size_kib = 384
+timing_adapter_enabled = true
+ta_config_file = "scripts/cmake/timing_adapter/ta_config_u85_sys_dram_1024.cmake"
+pmu_group = ""
+activation_buf_sz = "0x00400000"
+use_single_input = true
+interactive_mode = false
+cpu_profile_enabled = true
+display_enabled = false
+semihosting_enabled = true
+vsi_enabled = false
+model_path = ""
+input_path = ""
+labels_path = ""
+build_dir = ""
+from_contract = true
+
+[build.windows]
+toolchain = "atfe"
+
+[build.cmake_options]
+pico_face_SEED = 3
+pico_face_STEPS = 4
+pico_face_CLASS_ID = 1
+pico_face_GUIDANCE = 4.0
+pico_face_SAVE_IMAGE = true
+ML_FWK_TMP_MEM_BASE = "0x94000000"
+ML_FWK_TMP_MEM_SIZE = "0x00400000"
+
+[run]
+mode = "static"
+fast = false
+headless = true
+timeout_seconds = 0
+vsi_resize_mode = "crop"
+vsi_capture_on_space = false
+button_capture = false
+uart_port = 5000
+audio_source = "mic"
+extra_fvp_args = ["-C", "mps4_board.subsystem.cpu0.semihosting-stack_base=0", "-C", "mps4_board.subsystem.cpu0.semihosting-heap_limit=0", "--simlimit", "120", "--stat"]
+
+[package]
+enabled = false
+board_config = "MB/HBI0376B/FI101"
+bundle_host_scripts = []
+output_dir = ""
+
+[send]
+mode = "none"
+protocol_demo = ""
+baud_rate = 115200
+
+[variants.fvp_dedicated]
+description = "Generate a four-step RGB image on FVP"
+
+[variants.fvp_shared]
+description = "Generate a four-step RGB image with a Shared SRAM scratch pool"
+
+[variants.fvp_shared.model]
+memory_mode = "Shared_Sram"
+arena_cache_size = 0
+output_dir = "resources_downloaded/pico_face/u85-1024-shared"
+
+[variants.fvp_shared.build]
+memory_mode = "Shared_Sram"
+cache_size_kib = 0
+
+[variants.fvp_shared.build.cmake_options]
+ML_FWK_TMP_MEM_BASE = "0x31000000"
+ML_FWK_TMP_MEM_SIZE = "0x00200000"
+
+[variants.fvp_preview_8step]
+description = "Validate and display the eight-step FVP preview"
+
+[variants.fvp_preview_8step.setup]
+extra_requirements = ["scripts/windows/requirements-qrcode-camera.txt"]
+
+[variants.fvp_preview_8step.build]
+timing_adapter_enabled = false
+
+[variants.fvp_preview_8step.build.cmake_options]
+pico_face_STEPS = 8
+pico_face_PREVIEW = true
+
+[variants.fvp_preview_8step.run]
+fast = true
+headless = false
+timeout_seconds = 180
+
+[variants.fpga_uart_image]
+description = "Receive the generated RGB image over the MPS4 UART"
+
+[variants.fpga_uart_image.build]
+deployment = "fpga"
+semihosting_enabled = false
+
+[variants.fpga_uart_image.build.cmake_options]
+pico_face_SAVE_IMAGE = false
+pico_face_UART_IMAGE = true
+ML_FWK_TMP_MEM_BASE = "0x72000000"
+
+[variants.fpga_uart_image.run]
+mode = "uart"
+extra_fvp_args = []
+
+[variants.fpga_uart_image.package]
+enabled = true
+
+[variants.fpga_uart_image.send]
+mode = "receive_pico_face"
+protocol_demo = "pico_face"

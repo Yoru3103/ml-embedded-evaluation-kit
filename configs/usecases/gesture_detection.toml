@@ -1,0 +1,267 @@
+# SPDX-FileCopyrightText: Copyright 2026 Arm Limited and/or its affiliates
+# <open-source-office@arm.com>
+# SPDX-License-Identifier: Apache-2.0
+
+[meta]
+name = "gesture_detection"
+use_case_dir = "yolov8_detection"
+description = "YOLOv8 gesture detection with 10-class and 33-class models"
+category = "vision"
+default_variant = "pte_fvp_dedicated"
+
+[setup]
+environment = "executorch"
+use_default_resources = false
+default_resource_use_case = ""
+additional_npu_configs = []
+extra_requirements = []
+onnx2tf_venv = false
+
+[model]
+mode = "external"
+source_model = "resources_downloaded/gesture_detection/pte_Dedicated_Sram/best.pte"
+output_dir = ""
+contract_file = ""
+format = "pte"
+memory_mode = "Dedicated_Sram"
+accelerator_config = "ethos-u85-1024"
+system_config = "Ethos_U85_SYS_DRAM_Mid_1024"
+vela_config = "scripts/vela/default_vela.ini"
+arena_cache_size = 393216
+extra_args = []
+linux_only = false
+
+[build]
+framework = "executorch"
+target_platform = "mps4"
+target_subsystem = "sse-320"
+deployment = "fvp"
+build_type = "Release"
+toolchain = "gnu"
+npu_enabled = true
+npu_id = "U85"
+npu_config_id = "Z1024"
+memory_mode = "Dedicated_Sram"
+cache_size_kib = 384
+timing_adapter_enabled = true
+ta_config_file = "scripts/cmake/timing_adapter/ta_config_u85_sys_dram_mid.cmake"
+pmu_group = ""
+activation_buf_sz = "0x00300000"
+use_single_input = true
+interactive_mode = false
+cpu_profile_enabled = true
+display_enabled = true
+semihosting_enabled = false
+vsi_enabled = false
+model_path = ""
+input_path = "resources/gesture_detection/samples"
+labels_path = "resources/gesture_detection/labels.txt"
+build_dir = ""
+from_contract = false
+image_size = 320
+num_classes = 10
+resize_mode = "crop"
+
+[build.windows]
+toolchain = "atfe"
+
+[build.cmake_options]
+BUILD_FVP_TESTS = false
+yolov8_detection_CAMERA_INPUT = false
+yolov8_detection_BUTTON_CAPTURE = false
+yolov8_detection_DISPLAY_DOWNSCALE = 2
+yolov8_detection_NMS_THRESHOLD = 0.45
+yolov8_detection_MAX_DETECTIONS = 20
+yolov8_detection_INPUT_IS_GRAYSCALE = false
+
+[run]
+mode = "static"
+fast = false
+headless = false
+timeout_seconds = 0
+vsi_resize_mode = "crop"
+vsi_capture_on_space = false
+button_capture = false
+uart_port = 5000
+audio_source = "mic"
+extra_fvp_args = []
+
+[package]
+enabled = false
+board_config = "MB/HBI0376B/FI101"
+bundle_host_scripts = []
+output_dir = ""
+
+[send]
+mode = "none"
+protocol_demo = ""
+baud_rate = 115200
+
+[variants.pte_fvp_dedicated]
+description = "10-class ExecuTorch model on FVP"
+
+[variants.pte_fpga_dedicated]
+description = "10-class ExecuTorch model on FPGA"
+
+[variants.pte_fpga_dedicated.build]
+deployment = "fpga"
+
+[variants.pte_fpga_dedicated.package]
+enabled = true
+
+[variants.pte_fvp_shared]
+description = "10-class Shared SRAM ExecuTorch model with its method pool in DDR"
+
+[variants.pte_fvp_shared.model]
+source_model = "resources_downloaded/gesture_detection/pte_Shared_Sram/best.pte"
+memory_mode = "Shared_Sram"
+arena_cache_size = 0
+
+[variants.pte_fvp_shared.build]
+memory_mode = "Shared_Sram"
+cache_size_kib = 0
+
+[variants.pte_fvp_shared.build.cmake_options]
+yolov8_detection_ET_METHOD_MEMORY_IN_DDR = true
+ML_FWK_TMP_MEM_BASE = "0x31000000"
+ML_FWK_TMP_MEM_SIZE = "0x00400000"
+HDLCD_FRAME_BUFFER_BASE_ADDRESS = "0x96000000"
+
+[variants.tflm_fvp_dedicated]
+description = "10-class precompiled TFLite on FVP"
+
+[variants.tflm_fvp_dedicated.setup]
+environment = "tflm"
+
+[variants.tflm_fvp_dedicated.model]
+source_model = "resources_downloaded/gesture_detection/tflm_Dedicated_Sram/best_int8_vela.tflite"
+format = "tflm"
+
+[variants.tflm_fvp_dedicated.build]
+framework = "tflm"
+activation_buf_sz = "0x00400000"
+
+[variants.tflm_fpga_dedicated]
+description = "10-class precompiled TFLite on FPGA"
+
+[variants.tflm_fpga_dedicated.setup]
+environment = "tflm"
+
+[variants.tflm_fpga_dedicated.model]
+source_model = "resources_downloaded/gesture_detection/tflm_Dedicated_Sram/best_int8_vela.tflite"
+format = "tflm"
+
+[variants.tflm_fpga_dedicated.build]
+deployment = "fpga"
+framework = "tflm"
+activation_buf_sz = "0x00400000"
+
+[variants.tflm_fpga_dedicated.package]
+enabled = true
+
+[variants.vsi_camera]
+description = "33-class VSI camera triggered by KEY0"
+
+[variants.vsi_camera.setup]
+extra_requirements = ["scripts/windows/requirements-qrcode-camera.txt"]
+
+[variants.vsi_camera.model]
+source_model = "resources_downloaded/gesture_detection/exported_33_fulltrain_320/pte_Dedicated_Sram/gesture_33.pte"
+
+[variants.vsi_camera.build]
+vsi_enabled = true
+timing_adapter_enabled = true
+resize_mode = "crop"
+labels_path = "resources_downloaded/gesture_detection/exported_33_fulltrain_320/labels.txt"
+num_classes = 33
+activation_buf_sz = "0x00400000"
+
+[variants.vsi_camera.build.cmake_options]
+yolov8_detection_CAMERA_INPUT = true
+yolov8_detection_BUTTON_CAPTURE = true
+yolov8_detection_BOX_COORDINATES = "normalized"
+yolov8_detection_OBB = false
+yolov8_detection_INFER_LAYOUT_FROM_SHAPE = true
+yolov8_detection_ET_METHOD_MEMORY_IN_DDR = true
+
+[variants.vsi_camera.run]
+mode = "vsi_video"
+fast = false
+button_capture = true
+vsi_resize_mode = "crop"
+
+[variants.vsi_camera_fast]
+description = "33-class VSI camera with automatic fast capture"
+
+[variants.vsi_camera_fast.setup]
+extra_requirements = ["scripts/windows/requirements-qrcode-camera.txt"]
+
+[variants.vsi_camera_fast.model]
+source_model = "resources_downloaded/gesture_detection/exported_33_fulltrain_320/pte_Dedicated_Sram/gesture_33.pte"
+
+[variants.vsi_camera_fast.build]
+vsi_enabled = true
+timing_adapter_enabled = false
+resize_mode = "crop"
+labels_path = "resources_downloaded/gesture_detection/exported_33_fulltrain_320/labels.txt"
+num_classes = 33
+activation_buf_sz = "0x00400000"
+
+[variants.vsi_camera_fast.build.cmake_options]
+yolov8_detection_CAMERA_INPUT = true
+yolov8_detection_BUTTON_CAPTURE = false
+yolov8_detection_BOX_COORDINATES = "normalized"
+yolov8_detection_OBB = false
+yolov8_detection_INFER_LAYOUT_FROM_SHAPE = true
+yolov8_detection_ET_METHOD_MEMORY_IN_DDR = true
+
+[variants.vsi_camera_fast.run]
+mode = "vsi_video"
+fast = true
+button_capture = false
+vsi_resize_mode = "crop"
+
+[variants.vsi_camera_letterbox]
+description = "33-class KEY0 VSI camera with letterbox resizing"
+
+[variants.vsi_camera_letterbox.setup]
+extra_requirements = ["scripts/windows/requirements-qrcode-camera.txt"]
+
+[variants.vsi_camera_letterbox.model]
+source_model = "resources_downloaded/gesture_detection/exported_33_fulltrain_320/pte_Dedicated_Sram/gesture_33.pte"
+
+[variants.vsi_camera_letterbox.build]
+vsi_enabled = true
+timing_adapter_enabled = true
+resize_mode = "letterbox"
+labels_path = "resources_downloaded/gesture_detection/exported_33_fulltrain_320/labels.txt"
+num_classes = 33
+activation_buf_sz = "0x00400000"
+
+[variants.vsi_camera_letterbox.build.cmake_options]
+yolov8_detection_CAMERA_INPUT = true
+yolov8_detection_BUTTON_CAPTURE = true
+yolov8_detection_BOX_COORDINATES = "normalized"
+yolov8_detection_OBB = false
+yolov8_detection_INFER_LAYOUT_FROM_SHAPE = true
+yolov8_detection_ET_METHOD_MEMORY_IN_DDR = true
+
+[variants.vsi_camera_letterbox.run]
+mode = "vsi_video"
+fast = false
+button_capture = true
+vsi_resize_mode = "letterbox"
+
+[variants.fastcache_384k]
+description = "Recompile the 10-class PTE for a 384 KiB Dedicated SRAM cache"
+
+[variants.fastcache_384k.setup.linux]
+extra_packages = ["ultralytics", "onnx"]
+
+[variants.fastcache_384k.model]
+mode = "fastcache"
+source_model = "resources_downloaded/gesture_detection/best.pt"
+linux_only = true
+
+[variants.fastcache_384k.build]
+from_contract = true

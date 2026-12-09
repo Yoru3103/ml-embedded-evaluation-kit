@@ -1,0 +1,160 @@
+# SPDX-FileCopyrightText: Copyright 2026 Arm Limited and/or its affiliates
+# <open-source-office@arm.com>
+# SPDX-License-Identifier: Apache-2.0
+
+[meta]
+name = "kws_zh"
+use_case_dir = "kws_zh"
+description = "Chinese WeKWS DS-TCN keyword spotting"
+category = "audio"
+default_variant = "fvp_dedicated"
+
+[setup]
+environment = "executorch"
+use_default_resources = false
+default_resource_use_case = ""
+additional_npu_configs = []
+extra_requirements = []
+onnx2tf_venv = false
+
+[model]
+mode = "external"
+source_model = "resources_downloaded/kws_zh/pte_Dedicated_Sram_256k/wekws_dstcn_u85.pte"
+output_dir = ""
+contract_file = ""
+format = "pte"
+memory_mode = "Dedicated_Sram"
+accelerator_config = "ethos-u85-1024"
+system_config = "Ethos_U85_SYS_DRAM_Mid_1024"
+vela_config = "scripts/vela/default_vela.ini"
+arena_cache_size = 262144
+extra_args = []
+linux_only = false
+
+[build]
+framework = "executorch"
+target_platform = "mps4"
+target_subsystem = "sse-320"
+deployment = "fvp"
+build_type = "Release"
+toolchain = "gnu"
+npu_enabled = true
+npu_id = "U85"
+npu_config_id = "Z1024"
+memory_mode = "Dedicated_Sram"
+cache_size_kib = 256
+timing_adapter_enabled = false
+ta_config_file = "scripts/cmake/timing_adapter/ta_config_u85_sys_dram_1024.cmake"
+pmu_group = "A"
+activation_buf_sz = "0x00100000"
+use_single_input = false
+interactive_mode = false
+cpu_profile_enabled = true
+display_enabled = true
+semihosting_enabled = false
+vsi_enabled = false
+model_path = ""
+input_path = "resources/kws_zh/samples"
+labels_path = "resources/kws_zh/labels/labels.txt"
+build_dir = ""
+from_contract = false
+
+[build.windows]
+toolchain = "atfe"
+
+[build.cmake_options]
+kws_zh_INPUT_MODE = "STATIC"
+ML_FWK_TMP_MEM_BASE = "0x72000000"
+ML_FWK_TMP_MEM_SIZE = "0x00300000"
+HDLCD_FRAME_BUFFER_BASE_ADDRESS = "0x74000000"
+
+[run]
+mode = "static"
+fast = false
+headless = false
+timeout_seconds = 0
+vsi_resize_mode = "crop"
+vsi_capture_on_space = false
+button_capture = false
+uart_port = 5000
+audio_source = "mic"
+extra_fvp_args = []
+
+[package]
+enabled = false
+board_config = "MB/HBI0376B/FI101"
+bundle_host_scripts = []
+output_dir = ""
+
+[send]
+mode = "none"
+protocol_demo = ""
+baud_rate = 115200
+
+[variants.fvp_dedicated]
+description = "WeKWS static samples on FVP with 256 KiB Dedicated SRAM"
+
+[variants.fpga_dedicated]
+description = "WeKWS static samples on FPGA with 384 KiB Dedicated SRAM"
+
+[variants.fpga_dedicated.model]
+source_model = "resources_downloaded/kws_zh/pte_Dedicated_Sram_384k/wekws_dstcn_u85.pte"
+arena_cache_size = 393216
+
+[variants.fpga_dedicated.build]
+deployment = "fpga"
+cache_size_kib = 384
+timing_adapter_enabled = true
+
+[variants.fpga_dedicated.package]
+enabled = true
+
+[variants.fvp_shared]
+description = "WeKWS static samples with Shared SRAM"
+
+[variants.fvp_shared.model]
+source_model = "resources_downloaded/kws_zh/pte_Shared_Sram/wekws_dstcn_u85.pte"
+memory_mode = "Shared_Sram"
+arena_cache_size = 0
+
+[variants.fvp_shared.build]
+memory_mode = "Shared_Sram"
+cache_size_kib = 0
+
+[variants.fvp_shared.build.cmake_options]
+ML_FWK_TMP_MEM_BASE = "0x31100000"
+
+[variants.vsi_audio]
+description = "Live microphone or WAV keyword spotting over VSI0"
+
+[variants.vsi_audio.setup]
+extra_packages = ["sounddevice"]
+
+[variants.vsi_audio.build.cmake_options]
+kws_zh_INPUT_MODE = "VSI"
+kws_zh_STREAM_HOP_SAMPLES = 16000
+
+[variants.vsi_audio.run]
+mode = "vsi_audio"
+fast = true
+vsi_port = 6010
+
+[variants.uart_fpga]
+description = "Resident WeKWS WAV upload over FPGA UART"
+
+[variants.uart_fpga.build]
+deployment = "fpga"
+timing_adapter_enabled = true
+
+[variants.uart_fpga.build.cmake_options]
+kws_zh_INPUT_MODE = "UART"
+
+[variants.uart_fpga.run]
+mode = "uart"
+
+[variants.uart_fpga.package]
+enabled = true
+
+[variants.uart_fpga.send]
+mode = "uart_file"
+protocol_demo = "kws_zh"

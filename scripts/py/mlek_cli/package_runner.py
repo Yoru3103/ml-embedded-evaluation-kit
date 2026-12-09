@@ -58,9 +58,11 @@ def stage(ctx: Context, directory: Path, info: dict):
     :param info:        Build provenance.
     """
     profile = ctx.cfg["package"]
-    model = ctx.root / info["model_path"]
+    models = {ctx.root / path: digest for path, digest in info.get("additional_models", {}).items()}
+    models[ctx.root / info["model_path"]] = info.get("model_sha256", "")
     copies = [(ctx.firmware, "debug"), (ctx.firmware.with_suffix(".map"), "debug"),
-              (model, "model"), (ctx.build_dir / "build-info.json", ".")]
+              (ctx.build_dir / "build-info.json", ".")]
+    copies.extend((model, "model") for model in models)
     copies.extend((ctx.root / path, "host") for path in profile.get("bundle_host_scripts", []))
     board = Path(profile["board_config"])
     if board.is_absolute() or ".." in board.parts:
@@ -81,8 +83,10 @@ def stage(ctx: Context, directory: Path, info: dict):
     segments = directory / "validation/elf-segments.txt"
     print(f"Write {segments}, manifest.json and SHA256SUMS.txt")
     if not ctx.dry:
-        if sha256(directory / "model" / model.name) != info["model_sha256"]:
-            raise ValueError("Model changed after build. Rebuild before packaging")
+        changed = [model.name for model, digest in models.items()
+                   if sha256(directory / "model" / model.name) != digest]
+        if changed:
+            raise ValueError(f"Model changed after build: {', '.join(changed)}. Rebuild first")
         with segments.open("wb") as stream:
             subprocess.run(command, check=True, stdout=stream, env=sanitized_env(), cwd=ctx.root)
         write_json(directory / "manifest.json", info | {"board_execution_tested": False,
@@ -104,6 +108,9 @@ def package(ctx: Context):
         metadata = ctx.build_dir / "build-info.json"
         info = (json.loads(metadata.read_text(encoding="utf-8")) if metadata.is_file()
                 else {"model_path": str(planned_artifact(ctx))})
+        second = ctx.cfg["build"].get("cmake_options", {}).get("kws_asr_MODEL_PATH_ASR")
+        if second and not metadata.is_file():
+            info["additional_models"] = {second: ""}
         stage(ctx, output, info)
         print("Requires a completed MPS4 SSE-320 FPGA build")
         return

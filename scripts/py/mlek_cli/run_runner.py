@@ -9,8 +9,12 @@ import os
 from pathlib import Path
 import socket
 import subprocess
+from tempfile import mkdtemp
+
+from mlek_tools.pico_face.preview import FRAME_BYTES
 
 from .camera import camera_key, video_command
+from .contract import planned_artifact
 from .env import detect_wsl_host_ip, planned_wsl_host, resolve_fvp_executable, sanitized_env
 from .process import background
 from .runtime import Command, Context
@@ -45,12 +49,34 @@ def fvp_command(ctx: Context, executable: Path) -> Command:
     cmd = [executable, "-a", ctx.firmware]
     for key, value in settings.items():
         cmd.extend(["-C", f"{key}={value}"])
+    if ctx.dynamic_model:
+        cmd.extend(dynamic_inputs(ctx))
     cmd.extend(run.get("extra_fvp_args", []))
     if ctx.windows:
         return cmd
     runtime = executable.parents[2] / "scripts/runtime.sh"
     wrapper = 'set +eu; source "$1" || exit $?; shift; exec "$@"'
     return ["bash", "-c", wrapper, "mlek", runtime, *cmd]
+
+
+def dynamic_inputs(ctx: Context) -> Command:
+    """Load the inference runner model and optional packed input into FVP DDR.
+
+    :param ctx: Invocation.
+    :returns:   Simulator data-loading arguments.
+    """
+    build = ctx.cfg["build"]
+    options = build["cmake_options"]
+    model = planned_artifact(ctx)
+    ctx.require(model, "Run setup or compile before launching dynamic inference")
+    args: Command = ["--data", f"{model}@{options.get('DYNAMIC_MODEL_BASE', '0x90000000')}"]
+    if build.get("input_path"):
+        inputs = ctx.root / build["input_path"]
+        ctx.require(inputs, "Supply the packed input tensor file")
+        offset = int(str(options.get("DYNAMIC_MODEL_BASE", "0x90000000")), 0)
+        offset += int(str(options.get("DYNAMIC_MODEL_SIZE", "0x02000000")), 0)
+        args.extend(["--data", f"{inputs}@{options.get('DYNAMIC_IFM_BASE', hex(offset))}"])
+    return args
 
 
 def windows_vsi_env(ctx: Context, exe: Path) -> dict:
@@ -189,17 +215,33 @@ def run_firmware(ctx: Context):
 
     :param ctx: Invocation.
     """
-    run = ctx.cfg["run"]
+    run, build = ctx.cfg["run"], ctx.cfg["build"]
+    timeout = ctx.args.timeout if ctx.args.timeout is not None else run.get("timeout_seconds", 0)
+    ctx.require(ctx.firmware, "Build the selected variant first")
+    if build["target_platform"] == "native":
+        ctx.run([ctx.firmware], timeout=timeout or None)
+        return
+    if build["deployment"] == "fpga":
+        print(f"Load {ctx.firmware} on the MPS4 board. Use package for SD-card deployment.")
+        return
     exe = resolve_fvp_executable(ctx.root, ctx.cfg["platform"], ctx.cfg["machine"],
                                  run.get("button_capture", False))
-    ctx.require(ctx.firmware, "Build the selected variant first")
     ctx.require(exe, "Set machine.fvp_path or FVP_PATH")
-    timeout = ctx.args.timeout if ctx.args.timeout is not None else run.get("timeout_seconds", 0)
     print(f"FVP timeout: {timeout or 'unlimited'}")
     command = fvp_command(ctx, exe)
     if run["mode"] == "semihost":
         semihost(ctx, command, timeout or None)
         return
+    if ctx.cmake_enabled("pico_face_PREVIEW"):
+        pico_preview(ctx, command, timeout or 180)
+        return
+    if ctx.cmake_enabled("pico_face_SAVE_IMAGE"):
+        pico_image(ctx, command, timeout or None)
+        return
+    cwd = exe.parent if ctx.windows else ctx.root
+    if ctx.cmake_enabled("noise_reduction_SAVE_WAV"):
+        cwd = ctx.build_dir
+        print(f"Semihost output directory {cwd}")
     with ExitStack() as stack:
         extra = {}
         if run["mode"] in ("vsi_audio", "vsi_video"):
@@ -210,4 +252,43 @@ def run_firmware(ctx: Context):
                   f"{ctx.cfg['meta']['name']} INPUT --variant {ctx.cfg['variant']} --port TCP")
         elif run["mode"] == "uart":
             print(f"Connect a raw TCP terminal to 127.0.0.1:{run['uart_port']}")
-        ctx.run(command, extra, exe.parent if ctx.windows else ctx.root, timeout or None)
+        ctx.run(command, extra, cwd, timeout or None)
+
+
+def pico_image(ctx: Context, command: Command, timeout: int | None):
+    """Validate a newly generated RGB image and preserve its simulator log.
+
+    :param ctx:     Invocation.
+    :param command: Simulator command.
+    :param timeout: Wall-clock limit in seconds.
+    """
+    directory = ctx.build_dir / "pico-face-run"
+    if not ctx.dry:
+        directory = Path(mkdtemp(prefix="pico-face-", dir=ctx.build_dir))
+    log = directory / "fvp.log"
+    rgb = directory / "pico_face.rgb"
+    ctx.display(command, cwd=directory)
+    print(f"Simulator output {log}\nImage {rgb}")
+    if not ctx.dry:
+        with log.open("wb") as stream:
+            subprocess.run(list(map(str, command)), cwd=directory, env=sanitized_env(),
+                           stdout=stream, stderr=subprocess.STDOUT, check=True, timeout=timeout)
+        if (not rgb.is_file() or rgb.stat().st_size != FRAME_BYTES
+                or b"PICO_FACE_PASS" not in log.read_bytes()):
+            raise ValueError(f"Pico-face did not finish generating an RGB frame. See {log}")
+
+
+def pico_preview(ctx: Context, command: Command, timeout: int):
+    """Run the existing host preview client and preserve its per-run RGB output.
+
+    :param ctx:     Invocation.
+    :param command: Simulator command.
+    :param timeout: Wall-clock limit in seconds.
+    """
+    options = ctx.cfg["build"]["cmake_options"]
+    preview = [ctx.python(), "-m", "mlek_tools.pico_face.preview", "--timeout", timeout,
+               "--seed", options["pico_face_SEED"], "--class-id", options["pico_face_CLASS_ID"]]
+    if ctx.args.headless or ctx.cfg["run"].get("headless"):
+        preview.append("--headless")
+    ctx.run([*preview, ctx.build_dir / "preview", "--", *command],
+            {"PYTHONPATH": str(ctx.root / "scripts/py")})

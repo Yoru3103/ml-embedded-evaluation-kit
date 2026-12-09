@@ -22,9 +22,22 @@ GLOBAL_OPTIONS = {"framework": "ML_FRAMEWORK", "build_type": "CMAKE_BUILD_TYPE",
                   "display_enabled": "MPS4_DISPLAY_ENABLED", "vsi_enabled": "FVP_VSI_ENABLED",
                   "semihosting_enabled": "SEMIHOSTING_ENABLED"}
 CASE_OPTIONS = {"model_path": "MODEL_PATH", "input_path": "FILE_PATH",
-                "activation_buf_sz": "ACTIVATION_BUF_SZ", "image_size": "IMAGE_SIZE",
-                "image_width": "IMAGE_WIDTH", "image_height": "IMAGE_HEIGHT",
-                "num_classes": "NUM_CLASSES", "resize_mode": "IMAGE_RESIZE_MODE"}
+                "activation_buf_sz": "ACTIVATION_BUF_SZ"}
+LABEL_OPTIONS = dict.fromkeys(("asr", "img_class", "kws", "kws_zh", "vww"),
+                              "LABELS_TXT_FILE") | {
+    "qrcode": "LABELS_FILE", "yolov8_detection": "LABELS_YAML_FILE",
+    "yolov8_pose": "LABELS_YAML_FILE",
+}
+GEOMETRY_OPTIONS = {"image_size": "IMAGE_SIZE", "num_classes": "NUM_CLASSES"}
+SIZED_INPUTS = {
+    "img_class": {"image_size": "IMAGE_SIZE"}, "object_detection": {"image_size": "IMAGE_SIZE"},
+    "vww": {"image_size": "IMAGE_SIZE"}, "yolov8_pose": GEOMETRY_OPTIONS,
+    "yolov8_detection": GEOMETRY_OPTIONS | {"resize_mode": "IMAGE_RESIZE_MODE"},
+    "qrcode": {"image_width": "IMAGE_WIDTH", "image_height": "IMAGE_HEIGHT",
+               "resize_mode": "IMAGE_RESIZE_MODE"},
+}
+DUAL_MODEL_PATHS = {"kws_asr_MODEL_PATH_KWS", "kws_asr_MODEL_PATH_ASR",
+                    "kws_asr_LABELS_TXT_FILE_KWS", "kws_asr_LABELS_TXT_FILE_ASR"}
 
 
 def definitions(ctx: Context, build: dict) -> dict:
@@ -40,21 +53,31 @@ def definitions(ctx: Context, build: dict) -> dict:
                   RESOURCES_PATH=ctx.venv().parent.as_posix(),
                   FPGA_PLATFORM_SSE_320=build["deployment"] == "fpga",
                   ETHOS_U_NPU_CACHE_SIZE=int(build["cache_size_kib"] * 1024))
-    if build["target_platform"] != "native":
-        result["CMAKE_TOOLCHAIN_FILE"] = (ctx.root / "scripts/cmake/toolchains"
-                                          / ctx.toolchain()[0]).as_posix()
+    result["CMAKE_TOOLCHAIN_FILE"] = (ctx.root / "scripts/cmake/toolchains"
+                                      / ctx.toolchain()[0]).as_posix()
     if ctx.windows:
         result["CMAKE_MAKE_PROGRAM"] = (ctx.python("tools").parent / "ninja.exe").as_posix()
     if path := build.get("ta_config_file"):
         result["TA_CONFIG_FILE"] = (ctx.root / path).as_posix()
-    labels = {"qrcode": "LABELS_FILE", "img_class": "LABELS_TXT_FILE"}
-    for key, option in (CASE_OPTIONS | {"labels_path": labels.get(ctx.usecase,
-                                                                  "LABELS_YAML_FILE")}).items():
+    options = CASE_OPTIONS | SIZED_INPUTS.get(ctx.usecase, {})
+    if ctx.usecase in LABEL_OPTIONS:
+        options["labels_path"] = LABEL_OPTIONS[ctx.usecase]
+    elif build.get("labels_path"):
+        raise ValueError(f"{ctx.usecase} has no single labels_path option. Use build.cmake_options")
+    if ctx.usecase == "kws_asr":
+        options["model_path"] = "MODEL_PATH_KWS"
+    if ctx.usecase == "inference_runner":
+        del options["input_path"]
+        if ctx.dynamic_model:
+            del options["model_path"]
+    for key, option in options.items():
         if value := build.get(key):
             if key.endswith("_path"):
                 value = (ctx.root / value).as_posix()
             result[f"{ctx.usecase}_{option}"] = value
-    return result | build.get("cmake_options", {})
+    overrides = build.get("cmake_options", {})
+    return result | {key: (ctx.root / value).as_posix() if key in DUAL_MODEL_PATHS else value
+                     for key, value in overrides.items()}
 
 
 def cmake_value(value: object) -> str:
@@ -93,9 +116,14 @@ def build_firmware(ctx: Context):
     compile_args = [cmake, "--build", ctx.build_dir, "--target", f"mlek_{ctx.usecase}",
                     "-j", ctx.jobs]
     extra = build_environment(ctx)
-    model = ctx.root / cache.get(f"{ctx.usecase}_MODEL_PATH", "")
-    if cache.get(f"{ctx.usecase}_MODEL_PATH"):
+    model_option = "kws_asr_MODEL_PATH_KWS" if ctx.usecase == "kws_asr" else (
+        f"{ctx.usecase}_MODEL_PATH")
+    model = ctx.root / cache.get(model_option, "")
+    if cache.get(model_option):
         ctx.require(model, "Run setup or compile before building")
+    additional_model = cache.get("kws_asr_MODEL_PATH_ASR") if ctx.usecase == "kws_asr" else ""
+    if additional_model:
+        ctx.require(ctx.root / additional_model, "Run setup for the second KWS+ASR model")
     info = ctx.build_dir / "build-info.json"
     if not ctx.dry:
         info.unlink(missing_ok=True)
@@ -112,6 +140,9 @@ def build_firmware(ctx: Context):
                           "framework": build["framework"], "toolchain": build["toolchain"],
                           "model_path": str(model), "model_sha256": sha256(model) if model.is_file()
                           else "", "configuration": cache,
+                          "additional_models": {
+                              additional_model: sha256(ctx.root / additional_model)
+                          } if additional_model else {},
                           "configure_command": list(map(str, configure)),
                           "build_command": list(map(str, compile_args))})
 
