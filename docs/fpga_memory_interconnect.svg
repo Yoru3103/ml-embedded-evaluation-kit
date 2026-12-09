@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1140" height="583" viewBox="0 0 1140 583"><title>FPGA 访存互连架构</title><rect width="100%" height="100%" fill="#ffffff"/>
+<text x="37" y="33" text-anchor="start" dominant-baseline="central" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="26" font-weight="700" fill="#21394b">FPGA 访存互连架构</text>
+<text x="900" y="34" text-anchor="start" dominant-baseline="central" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="15" font-weight="400" fill="#596d7c">箭头表示访存请求方向</text>
+<rect x="37" y="85" width="120" height="54" rx="9" fill="#edf2fa" stroke="#627eaa" stroke-width="2"/>
+<text x="97" y="112" text-anchor="middle" dominant-baseline="central" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="23" font-weight="700" fill="#21394b">CPU</text>
+<rect x="37" y="193" width="120" height="183" rx="9" fill="#edf2fa" stroke="#627eaa" stroke-width="2"/>
+<text x="97" y="284" text-anchor="middle" dominant-baseline="central" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="23" font-weight="700" fill="#21394b">NPU</text>
+<rect x="250" y="85" width="177" height="54" rx="9" fill="#eef4f6" stroke="#60818e" stroke-width="2"/>
+<text x="338.5" y="112" text-anchor="middle" dominant-baseline="central" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="19" font-weight="700" fill="#21394b">CPU Crossbar</text>
+<rect x="250" y="311" width="177" height="65" rx="9" fill="#eef4f6" stroke="#60818e" stroke-width="2"/>
+<text x="338.5" y="343.5" text-anchor="middle" dominant-baseline="central" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="19" font-weight="700" fill="#21394b">NPU Crossbar</text>
+<rect x="575" y="67" width="191" height="297" rx="9" fill="#eef4f6" stroke="#60818e" stroke-width="2"/>
+<text x="670.5" y="215" text-anchor="middle" dominant-baseline="central" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="20" font-weight="700" fill="#21394b">Main Crossbar</text>
+<rect x="575" y="432" width="191" height="112" rx="9" fill="#eef4f6" stroke="#60818e" stroke-width="2"/>
+<text x="670.5" y="488" text-anchor="middle" dominant-baseline="central" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="19" font-weight="700" fill="#21394b">ExMEM Crossbar</text>
+<rect x="902" y="70" width="195" height="46" rx="9" fill="#edf6f0" stroke="#70927a" stroke-width="2"/>
+<text x="999.5" y="93" text-anchor="middle" dominant-baseline="central" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="19" font-weight="700" fill="#21394b">SRAM 0</text>
+<polyline points="767,93 900,93" fill="none" stroke="#43586a" stroke-width="3" stroke-linejoin="round"/><polygon points="900,93 889.0,88.0 889.0,98.0" fill="#43586a"/>
+<rect x="902" y="131" width="195" height="46" rx="9" fill="#edf6f0" stroke="#70927a" stroke-width="2"/>
+<text x="999.5" y="154" text-anchor="middle" dominant-baseline="central" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="19" font-weight="700" fill="#21394b">SRAM 1</text>
+<polyline points="767,154 900,154" fill="none" stroke="#43586a" stroke-width="3" stroke-linejoin="round"/><polygon points="900,154 889.0,149.0 889.0,159.0" fill="#43586a"/>
+<rect x="902" y="192" width="195" height="46" rx="9" fill="#edf6f0" stroke="#70927a" stroke-width="2"/>
+<text x="999.5" y="215" text-anchor="middle" dominant-baseline="central" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="19" font-weight="700" fill="#21394b">SRAM 2</text>
+<polyline points="767,215 900,215" fill="none" stroke="#43586a" stroke-width="3" stroke-linejoin="round"/><polygon points="900,215 889.0,210.0 889.0,220.0" fill="#43586a"/>
+<rect x="902" y="253" width="195" height="46" rx="9" fill="#edf6f0" stroke="#70927a" stroke-width="2"/>
+<text x="999.5" y="276" text-anchor="middle" dominant-baseline="central" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="19" font-weight="700" fill="#21394b">SRAM 3</text>
+<polyline points="767,276 900,276" fill="none" stroke="#43586a" stroke-width="3" stroke-linejoin="round"/><polygon points="900,276 889.0,271.0 889.0,281.0" fill="#43586a"/>
+<rect x="902" y="314" width="195" height="46" rx="9" fill="#edf6f0" stroke="#70927a" stroke-width="2"/>
+<text x="999.5" y="337" text-anchor="middle" dominant-baseline="central" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="19" font-weight="700" fill="#21394b">SRAM 4</text>
+<polyline points="767,337 900,337" fill="none" stroke="#43586a" stroke-width="3" stroke-linejoin="round"/><polygon points="900,337 889.0,332.0 889.0,342.0" fill="#43586a"/>
+<rect x="902" y="422" width="195" height="62" rx="9" fill="#fcf3e7" stroke="#af8852" stroke-width="2"/>
+<text x="999.5" y="443" text-anchor="middle" dominant-baseline="central" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="18" font-weight="700" fill="#21394b">PSRAM 0</text>
+<text x="999.5" y="466" text-anchor="middle" dominant-baseline="central" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="15" font-weight="400" fill="#21394b">400 MHz ×16 DDR</text>
+<polyline points="767,453 900,453" fill="none" stroke="#43586a" stroke-width="3" stroke-linejoin="round"/><polygon points="900,453 889.0,448.0 889.0,458.0" fill="#43586a"/>
+<rect x="902" y="494" width="195" height="62" rx="9" fill="#fcf3e7" stroke="#af8852" stroke-width="2"/>
+<text x="999.5" y="515" text-anchor="middle" dominant-baseline="central" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="18" font-weight="700" fill="#21394b">PSRAM 1</text>
+<text x="999.5" y="538" text-anchor="middle" dominant-baseline="central" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="15" font-weight="400" fill="#21394b">400 MHz ×16 DDR</text>
+<polyline points="767,525 900,525" fill="none" stroke="#43586a" stroke-width="3" stroke-linejoin="round"/><polygon points="900,525 889.0,520.0 889.0,530.0" fill="#43586a"/>
+<polyline points="158,112 248,112" fill="none" stroke="#43586a" stroke-width="3" stroke-linejoin="round"/><polygon points="248,112 237.0,107.0 237.0,117.0" fill="#43586a"/>
+<polyline points="428,112 573,112" fill="none" stroke="#43586a" stroke-width="3" stroke-linejoin="round"/><polygon points="573,112 562.0,107.0 562.0,117.0" fill="#43586a"/>
+<polyline points="158,215 573,215" fill="none" stroke="#43586a" stroke-width="3" stroke-linejoin="round"/><polygon points="573,215 562.0,210.0 562.0,220.0" fill="#43586a"/>
+<text x="198" y="198" text-anchor="middle" dominant-baseline="central" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="16" font-weight="700" fill="#21394b">AXI0</text>
+<polyline points="158,344 248,344" fill="none" stroke="#43586a" stroke-width="3" stroke-linejoin="round"/><polygon points="248,344 237.0,339.0 237.0,349.0" fill="#43586a"/>
+<text x="198" y="327" text-anchor="middle" dominant-baseline="central" font-family="Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif" font-size="16" font-weight="700" fill="#21394b">AXI1</text>
+<polyline points="428,334 490,334 490,283 573,283" fill="none" stroke="#43586a" stroke-width="3" stroke-linejoin="round"/><polygon points="573,283 562.0,278.0 562.0,288.0" fill="#43586a"/>
+<polyline points="338,377 338,488 573,488" fill="none" stroke="#16716f" stroke-width="3" stroke-linejoin="round"/><polygon points="573,488 562.0,483.0 562.0,493.0" fill="#16716f"/>
+<polyline points="627,365 627,430" fill="none" stroke="#43586a" stroke-width="3" stroke-linejoin="round"/><polygon points="627,430 632.0,419.0 622.0,419.0" fill="#43586a"/>
+<polyline points="714,365 714,430" fill="none" stroke="#43586a" stroke-width="3" stroke-linejoin="round"/><polygon points="714,430 719.0,419.0 709.0,419.0" fill="#43586a"/>
+</svg>

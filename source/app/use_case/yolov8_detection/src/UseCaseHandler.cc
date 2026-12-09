@@ -282,8 +282,8 @@ bool YoloV8DetectionHandler(ApplicationContext& ctx)
         return false;
     }
 
-    if (model.GetNumOutputs() != 1 && model.GetNumOutputs() != 3 && model.GetNumOutputs() != 4) {
-        printf_err("YOLOv8 model must have one output or a three/four-output DFL head\n");
+    if (model.GetNumOutputs() < 1 || model.GetNumOutputs() > 4) {
+        printf_err("YOLOv8 model must have one to four outputs\n");
         return false;
     }
 
@@ -339,9 +339,20 @@ bool YoloV8DetectionHandler(ApplicationContext& ctx)
                                    YOLOV8_OBB != 0,
                                    YOLOV8_BOX_COORDINATES};
     std::unique_ptr<BasePostProcess> postProcess;
+    const auto firstOutput = model.GetOutputTensor(0);
+    const bool hasDecodeGrid = model.GetNumOutputs() == 3 && firstOutput &&
+                               firstOutput->Shape().size() == 3;
     if (model.GetNumOutputs() == 1) {
         postProcess =
-            std::make_unique<YoloV8PostProcess>(model.GetOutputTensor(0), results, params);
+            std::make_unique<YoloV8PostProcess>(firstOutput, results, params);
+    } else if (model.GetNumOutputs() == 2 || hasDecodeGrid) {
+        const auto decodeGrid = hasDecodeGrid ? model.GetOutputTensor(2) : nullptr;
+        if (hasDecodeGrid && !decodeGrid) {
+            printf_err("Model has no YOLOv8 decode grid\n");
+            return false;
+        }
+        postProcess = std::make_unique<YoloV8SplitInt8PostProcess>(
+            firstOutput, model.GetOutputTensor(1), results, params, decodeGrid);
     } else {
         std::vector<std::shared_ptr<fwk::iface::TensorIface>> outputTensors;
         outputTensors.reserve(model.GetNumOutputs());

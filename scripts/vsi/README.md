@@ -133,6 +133,22 @@ the launchers select the corresponding model. Run one demonstration at a time.
 Exit and restart the Windows server before reconnecting another FVP session,
 since the current VSI client closes the server connection on exit.
 
+For a model calibrated with `--preprocessing letterbox`, start the server
+with `--resize-mode letterbox`. The server scales the full frame and adds a
+centered border with pixel value 114. Use a Windows Python 3.10–3.12
+environment with OpenCV for the standalone server. Run these commands from
+the MLEK root.
+
+```powershell
+python -m pip install -e scripts/py
+python scripts/vsi/python/vsi_video_server.py --resize-mode letterbox
+```
+
+The default `--resize-mode crop` keeps the centered crop used by existing demos.
+For a static YOLOv8 image build with the same model, configure
+`-Dyolov8_detection_IMAGE_RESIZE_MODE=letterbox` and set
+`-Dyolov8_detection_MODEL_PATH` to the letterbox-calibrated model.
+
 All launchers accept these environment overrides:
 
 | Variable | Purpose |

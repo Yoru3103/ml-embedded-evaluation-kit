@@ -149,6 +149,16 @@ USER_OPTION(
     STRING)
 
 USER_OPTION(
+    ${use_case}_IMAGE_RESIZE_MODE
+    "Resize mode for generated YOLOv8 images: crop or letterbox."
+    crop
+    STRING)
+set(YOLOV8_IMAGE_RESIZE_MODES crop letterbox)
+if (NOT "${${use_case}_IMAGE_RESIZE_MODE}" IN_LIST YOLOV8_IMAGE_RESIZE_MODES)
+    message(FATAL_ERROR "yolov8_detection_IMAGE_RESIZE_MODE must be crop or letterbox")
+endif()
+
+USER_OPTION(
     ${use_case}_NUM_CLASSES
     "Number of YOLOv8 classes."
     ${DEFAULT_NUM_CLASSES}
@@ -261,7 +271,8 @@ endif()
 generate_images_code(
     "${${use_case}_FILE_PATH}"
     ${SAMPLES_GEN_DIR}
-    "${${use_case}_IMAGE_SIZE}")
+    "${${use_case}_IMAGE_SIZE}"
+    RESIZE_MODE "${${use_case}_IMAGE_RESIZE_MODE}")
 
 set(${use_case}_LABELS_CPP_FILE Labels)
 generate_labels_code(

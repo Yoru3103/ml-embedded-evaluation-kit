@@ -39,7 +39,9 @@ def run_export(args: argparse.Namespace) -> dict:
         raise ValueError(f"Unsupported model format: {args.model.suffix}")
     if args.reference_tflite is not None:
         raise ValueError("--reference-tflite is supported only for ONNX input")
-    if args.format == "pte":
+    if args.format == "pte" and not (getattr(args, "fp32_box_decode", False)
+                                     or getattr(args, "split_int8_outputs", False)
+                                     or getattr(args, "deferred_fp32_box_decode", False)):
         result = import_module("model_export.qrcode.pt").try_export_pte(args)
         if result is not None:
             return result

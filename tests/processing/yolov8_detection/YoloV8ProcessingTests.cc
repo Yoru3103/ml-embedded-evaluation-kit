@@ -268,6 +268,64 @@ void CheckAllGestureClasses()
             "full gesture normalized boxes were not converted to model pixels");
 }
 
+void CheckSplitInt8GestureOutputs()
+{
+    auto boxes = std::make_shared<Tensor>(
+        std::vector<size_t>{1, 4, 4}, TensorType::INT8, QuantParams{0.01F, -100});
+    auto scores = std::make_shared<Tensor>(
+        std::vector<size_t>{1, 33, 4}, TensorType::INT8, QuantParams{1.0F / 128.0F, -64});
+    const int8_t coordinates[] = {
+        -50, -50, -50, -20, -50, -50, -50, -20, -80, -80, -80, -80, -80, -80, -80, -80};
+    std::memcpy(boxes->GetData(), coordinates, sizeof(coordinates));
+    auto* values = static_cast<int8_t*>(scores->GetData());
+    std::fill_n(values, 33 * 4, -64);
+    values[0]          = 8;
+    values[32 * 4]     = 8;   // A tie must keep class 0.
+    values[1]          = 0;   // A lower score in class 0 is suppressed by NMS.
+    values[32 * 4 + 2] = -32; // Exactly 0.25, kept despite overlapping class 0.
+    values[32 * 4 + 3] = -33; // Just below the threshold, rejected.
+
+    std::vector<yolov8_detection::DetectionResult> results;
+    const YoloV8PostProcessParams params{320, 320, 33, 20, 0.25F, 0.45F};
+    YoloV8SplitInt8PostProcess process(boxes, scores, results, params);
+    Require(process.DoPostProcess() && results.size() == 2,
+            "split INT8 threshold or class-aware NMS failed");
+    Require(results[0].classId == 0 && results[1].classId == 32,
+            "split INT8 class tie or class ordering changed");
+    Require(results[1].score == 0.25F &&
+                std::fabs(results[1].centerX - 160.0F) < 0.001F,
+            "split INT8 outputs did not use their own quantization parameters");
+
+    scores->SetQuant({0.0F, -64});
+    Require(!process.DoPostProcess() && results.empty(), "invalid score scale accepted");
+}
+
+void CheckDeferredFp32GestureDecode()
+{
+    auto distances = std::make_shared<Tensor>(
+        std::vector<size_t>{1, 4, 2}, TensorType::INT8, QuantParams{0.25F, -10});
+    auto scores = std::make_shared<Tensor>(
+        std::vector<size_t>{1, 2, 2}, TensorType::INT8, QuantParams{1.0F / 128.0F, -64});
+    auto grid = std::make_shared<Tensor>(std::vector<size_t>{1, 3, 2}, TensorType::FP32);
+    // One surviving candidate with distances 1, 0.5, 3, 1.5 at stride 8.
+    const int8_t distanceValues[] = {-6, -10, -8, -10, 2, -10, -4, -10};
+    const int8_t scoreValues[]    = {-64, -64, 32, -33};
+    const float gridValues[]      = {10.0F, 20.0F, 12.0F, 22.0F, 8.0F, 16.0F};
+    std::memcpy(distances->GetData(), distanceValues, sizeof(distanceValues));
+    std::memcpy(scores->GetData(), scoreValues, sizeof(scoreValues));
+    std::memcpy(grid->GetData(), gridValues, sizeof(gridValues));
+
+    std::vector<yolov8_detection::DetectionResult> results;
+    const YoloV8PostProcessParams params{320, 320, 2, 20, 0.25F, 0.45F};
+    YoloV8SplitInt8PostProcess process(distances, scores, results, params, grid);
+    Require(process.DoPostProcess() && results.size() == 1, "deferred confidence filtering failed");
+    const auto& box = results[0];
+    Require(box.classId == 1 && box.score == 0.75F, "deferred decode changed the class score");
+    Require(std::abs(box.centerX - 88.0F) < 0.001F && std::abs(box.centerY - 100.0F) < 0.001F &&
+                std::abs(box.width - 32.0F) < 0.001F && std::abs(box.height - 16.0F) < 0.001F,
+            "deferred FP32 decode did not match the grid and stride");
+}
+
 void CheckRotatedSuppressionAndClassTies()
 {
     auto heads   = MakeHeads(false);
@@ -313,6 +371,8 @@ int main()
         CheckLimitAfterSuppression();
         CheckExplicitBoxCoordinates();
         CheckAllGestureClasses();
+        CheckSplitInt8GestureOutputs();
+        CheckDeferredFp32GestureDecode();
         CheckRotatedSuppressionAndClassTies();
     } catch (const std::exception& error) {
         std::fprintf(stderr, "%s\n", error.what());

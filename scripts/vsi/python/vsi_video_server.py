@@ -25,6 +25,7 @@ try:
     import ipaddress
     import logging
     import os
+    from importlib import import_module
     from multiprocessing.connection import Listener
     from pathlib import Path
     from threading import Condition, Thread
@@ -166,14 +167,35 @@ class CameraPreview:
 
 class VideoServer:
     def __init__(self, address: tuple[str, int], authkey: str,
-                 image: Path | None = None, camera_index: int = 0):
+                 image: Path | None = None, camera_index: int = 0,
+                 resize_mode: str = "crop"):
         """Listen for a VSI connection and configure the host input source.
 
         :param address:         Loopback address and port for the video listener.
         :param authkey:         Authentication key shared with the VSI client.
         :param image:           Optional still image served on each capture.
         :param camera_index:    Index of the OpenCV camera device.
+        :param resize_mode:     Input framing policy ('crop' or 'letterbox').
         """
+        self._resize_input = self.__resizeFrame
+        if resize_mode == "letterbox":
+            preprocessing = import_module("mlek_tools.image_preprocessing")
+            image_from_array = import_module("PIL.Image").fromarray
+
+            def resize_letterbox_frame(
+                    frame: np.ndarray, resolution: tuple[int, int]
+            ) -> np.ndarray:
+                """Resize the channels independently, preserving OpenCV's BGR order.
+
+                :param frame:       Input frame from OpenCV.
+                :param resolution:  Target width and height.
+                :returns:           Padded BGR frame.
+                """
+                width, height = resolution
+                pixels = preprocessing.resize_letterbox_image(image_from_array(frame), resolution)
+                return pixels.reshape((height, width, 3))
+
+            self._resize_input = resize_letterbox_frame
         # Server commands
         self.SET_FILENAME     = 1
         self.STREAM_CONFIGURE = 2
@@ -460,7 +482,7 @@ class VideoServer:
             self.eos = tmp_frame is None or self.filename != str(self.image)
 
         if tmp_frame is not None:
-            tmp_frame = self.__resizeFrame(tmp_frame, self.resolution)
+            tmp_frame = self._resize_input(tmp_frame, self.resolution)
             tmp_frame = self.__changeColorSpace(tmp_frame, self.color_format)
             frame = bytearray(tmp_frame.tobytes())
 
@@ -590,6 +612,8 @@ def parse_arguments():
     parser_optional.add_argument("--preview", action="store_true", help="Show the live camera")
     parser_optional.add_argument("--capture-on-space", action="store_true",
                                  help="Wait for Space in the live preview before sending a frame")
+    parser_optional.add_argument("--resize-mode", choices=("crop", "letterbox"), default="crop",
+                                 help="Input framing policy (default: crop)")
 
     args = parser.parse_args()
     if (args.preview and args.image) or (args.capture_on_space and not args.preview):
@@ -615,7 +639,14 @@ def main():
             if not preview.show(window):
                 raise RuntimeError("Camera preview closed before the VSI server started")
 
-        server = VideoServer((args.ip, args.port), args.authkey, args.image, args.camera_index)
+        try:
+            server = VideoServer(
+                (args.ip, args.port), args.authkey, args.image, args.camera_index, args.resize_mode)
+        except ImportError as error:
+            raise SystemExit(
+                f"{error}. For letterbox, install mlek-tools in the VSI Python environment "
+                "with 'python -m pip install -e scripts/py' from the MLEK root."
+            ) from None
         server.preview = preview
         print(f"VSI video listening {args.ip}:{args.port}", flush=True)
         if preview is None:

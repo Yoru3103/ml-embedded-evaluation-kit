@@ -80,10 +80,34 @@ is contiguous float32 `[1, 4 + C, N]`, containing normalized XYWH boxes and clas
 probabilities. The exported graph includes box normalization and sigmoid. The script
 rejects incompatible serialized tensor types, shapes and dimension orders.
 
+Add `--fp32-box-decode` to a Detect PTE export to keep post-DFL box decoding
+and final output packing in FP32 on Cortex-M. DFL and the classification path
+still use PT2E quantization for Ethos-U. The single normalized Detect output
+keeps its original shape and type.
+
+Add `--split-int8-outputs` to export a Detect PTE with separate INT8
+`[1, 4, N]` normalized XYWH and `[1, C, N]` probability tensors.
+PT2E calibrates each output independently and saves both sets of quantization
+parameters in the PTE and JSON report. The YOLOv8 firmware selects the split
+postprocessor for two outputs. It compares class scores in INT8, dequantizes
+candidates that pass the confidence threshold, and applies class-aware NMS.
+Use the usual YOLOv8 firmware configuration with normalized box coordinates.
+
+Use `--deferred-fp32-box-decode` to keep DFL on Ethos-U and move the FP32 box
+decode after INT8 score screening in the firmware. The model returns INT8 DFL
+distances `[1, 4, N]`, INT8 class probabilities `[1, C, N]`, and a constant
+FP32 anchor and stride grid `[1, 3, N]`. The CPU decodes a box only when its
+best score reaches the configured threshold, then applies class-aware NMS.
+
 Calibration sampling is seeded. Independent validation images measure the change
-between FP32 and host PT2E predictions; this check does not exercise the compiled NPU
-or replace a detection accuracy evaluation. `--max-score-drop` controls rejection at
-the strongest FP32 anchor. `--max-planned-memory` optionally limits ExecuTorch planned
+between FP32 and host PT2E predictions. The check uses host graphs without labels.
+When the two highest-scoring predictions have the same class and their decoded
+boxes meet `--min-equivalent-box-iou` (default 0.75), `--max-score-drop` compares
+their scores across candidate indices. Other predictions retain the FP32 winner's
+class and candidate as the score reference. The JSON records both score drops,
+class and candidate indices, model-space box IoU, and the type of change.
+Class or box changes are reported even if the score gate passes.
+`--max-planned-memory` optionally limits ExecuTorch planned
 nonconstant memory; NPU scratch and the complete firmware memory footprint are separate.
 
 A JSON sidecar records the configuration, validation and planned buffers. Intermediate

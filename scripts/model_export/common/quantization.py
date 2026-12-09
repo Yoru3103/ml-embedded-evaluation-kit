@@ -26,8 +26,20 @@ def make_compile_spec(args: argparse.Namespace) -> EthosUCompileSpec:
 
 
 def quantize(model: torch.nn.Module, paths: list[Path], args: argparse.Namespace,
-             spec: EthosUCompileSpec) -> torch.fx.GraphModule:
-    """Export and calibrate using representative images without tracking gradients."""
+             spec: EthosUCompileSpec, *,
+             fp32_module: str | None = None) -> torch.fx.GraphModule:
+    """Export and calibrate using representative images without tracking gradients.
+
+    :param model:       Model to capture and quantize.
+    :param paths:       Representative calibration images.
+    :param args:        Input preparation and quantization options.
+    :param spec:        Target compiler configuration.
+    :param fp32_module: Fully qualified module name to exclude from quantization.
+    :returns:           Calibrated PT2E graph.
+    :raises ValueError: The requested FP32 module is absent.
+    """
+    if fp32_module is not None and fp32_module not in dict(model.named_modules()):
+        raise ValueError(f"FP32 module not found: {fp32_module}")
     # 导入第一张校准图片
     example = load_image(paths[0], args.image_size, args.preprocessing,
                          getattr(args, "input_channels", 3))
@@ -42,6 +54,8 @@ def quantize(model: torch.nn.Module, paths: list[Path], args: argparse.Namespace
     # 指定Ethos-U支持的量化规则，并为全图设置默认规则。--per-channel 控制权重是否按输出通道分别量化。
     quantizer = EthosUQuantizer(spec).set_global(
         get_symmetric_quantization_config(is_per_channel=args.per_channel))
+    if fp32_module is not None:
+        quantizer.set_module_name(fp32_module, None)
     # 按规则在计算图中加入观察器，得到等待校准的prepared模型
     prepared = prepare_pt2e(exported.module(check_guards=False), quantizer)
     with torch.no_grad():

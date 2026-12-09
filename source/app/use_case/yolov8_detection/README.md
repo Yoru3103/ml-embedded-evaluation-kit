@@ -29,3 +29,10 @@ QR-code models use their own OBB configuration.
 Set `yolov8_detection_CAMERA_INPUT=OFF` and
 `yolov8_detection_BUTTON_CAPTURE=OFF` to retain batch inference over generated
 samples. Camera input with button capture disabled requests frames continuously.
+
+For generated samples, `-Dyolov8_detection_IMAGE_RESIZE_MODE=letterbox`
+preserves the full image with centered padding at pixel value 114. Select a
+model calibrated with `--preprocessing letterbox` and start the
+[VSI server](../../../../scripts/vsi/README.md) with `--resize-mode letterbox`
+for the equivalent camera framing. The default resize mode for both paths is
+`crop`. The LCD displays the prepared image and draws detections in its coordinates.

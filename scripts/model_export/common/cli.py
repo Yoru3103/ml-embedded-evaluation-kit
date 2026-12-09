@@ -10,6 +10,8 @@ import sys
 
 from model_export.common.paths import ROOT
 
+DEFAULT_MIN_EQUIVALENT_BOX_IOU = 0.75
+
 def select_tflite_backend(model: Path, backend: str) -> str:
     """Select a converter that accepts the source format.
 
@@ -69,13 +71,18 @@ def parse_args(argv: list[str] | None = None,
     parser.add_argument("--image-height", type=int,
                         help="PT input height; defaults to --image-size")
     parser.add_argument("--calibration-split", choices=("train", "val"), default="train")
-    parser.add_argument("--max-score-drop", type=float, default=0.20, help="PT score-drop limit")
+    parser.add_argument("--max-score-drop", type=float, default=0.20,
+                        help="Detect PTE validation confidence drop limit")
+    parser.add_argument("--min-equivalent-box-iou", type=float,
+                        default=DEFAULT_MIN_EQUIVALENT_BOX_IOU,
+                        help="Detect PTE minimum IoU for equivalent same-class top boxes")
     parser.add_argument("--calibration-limit", type=int, default=128,
                         help="QR/ONNX images: 0 uses all; generic Detect uses --data")
     parser.add_argument("--validation-limit", type=int, default=8)
     parser.add_argument("--seed", type=int, default=0, help="ONNX/PT-PTE image selection seed")
     parser.add_argument("--preprocessing", choices=("mlek-crop", "letterbox"),
                         default="mlek-crop", help="ONNX/PT-PTE image preparation")
+    add_detect_output_options(parser)
     parser.add_argument("--threads", type=int, default=4)
     parser.add_argument("--max-score-error", type=float, default=0.15,
                         help="Abort if any decoded score differs from ONNX by more than this")
@@ -112,6 +119,20 @@ def parse_args(argv: list[str] | None = None,
     return args
 
 
+def add_detect_output_options(parser: argparse.ArgumentParser):
+    """Register the optional Detect PTE output modes.
+
+    :param parser:  Export parser that uses the Detect adapter.
+    """
+    output = parser.add_mutually_exclusive_group()
+    output.add_argument("--fp32-box-decode", action="store_true",
+                        help="Detect PTE: keep post-DFL box decoding and output packing in FP32")
+    output.add_argument("--split-int8-outputs", action="store_true",
+                        help="Detect PTE: return independently quantized XYWH and scores")
+    output.add_argument("--deferred-fp32-box-decode", action="store_true",
+                        help="Detect PTE: return INT8 DFL distances and scores for CPU decoding")
+
+
 def apply_image_dimensions(args: argparse.Namespace):
     """Resolve optional rectangular dimensions from the square size fallback.
 
@@ -129,9 +150,21 @@ def validate_common_options(args: argparse.Namespace, parser: argparse.ArgumentP
     :param args:    Parsed command-line options.
     :param parser:  Parser reporting invalid settings.
     """
-    if (args.pt2_only or args.quantized_pt2 is not None) and (
+    uses_pt2_cache = args.pt2_only or args.quantized_pt2 is not None
+    if uses_pt2_cache and (
             args.model.suffix.lower() != ".pt" or args.format != "pte"):
         parser.error("PT2 options require a PT source and --to pte")
+    if args.fp32_box_decode and (args.model.suffix.lower() != ".pt"
+                                 or args.format == "tflite"
+                                 or uses_pt2_cache):
+        parser.error("--fp32-box-decode requires a Detect PT source and PTE export")
+    if getattr(args, "split_int8_outputs", False) and (
+            args.model.suffix.lower() != ".pt" or args.format == "tflite"
+            or args.fp32_box_decode or uses_pt2_cache):
+        parser.error("--split-int8-outputs requires Detect PT-to-PTE without --fp32-box-decode")
+    if getattr(args, "deferred_fp32_box_decode", False) and (
+            args.model.suffix.lower() != ".pt" or args.format == "tflite" or uses_pt2_cache):
+        parser.error("--deferred-fp32-box-decode requires Detect PT-to-PTE")
     if not args.vela_config.is_file() or not args.calibration_dir.is_dir():
         parser.error("Vela configuration and calibration directory must exist")
     if args.validation_dir is not None and not args.validation_dir.is_dir():
@@ -140,6 +173,8 @@ def validate_common_options(args: argparse.Namespace, parser: argparse.ArgumentP
         parser.error("--reference-tflite must name an existing file")
     if not 0 <= args.max_score_error <= 1 or not 0 <= args.min_box_iou <= 1:
         parser.error("Score error and box IoU limits must be in [0, 1]")
+    if not 0 < args.min_equivalent_box_iou <= 1:
+        parser.error("--min-equivalent-box-iou must be in (0, 1]")
     if args.calibration_limit < 0 or args.validation_limit <= 0 or args.threads <= 0:
         parser.error("Image limits and threads are invalid")
     if args.arena_cache_size <= 0 or (args.max_planned_memory is not None

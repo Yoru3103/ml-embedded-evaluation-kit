@@ -14,7 +14,7 @@ import random
 import numpy as np
 from PIL import Image
 
-from mlek_tools.gen.gen_rgb_cpp import resize_letterbox_image
+from mlek_tools.image_preprocessing import resize_letterbox_image
 
 if TYPE_CHECKING:
     import torch

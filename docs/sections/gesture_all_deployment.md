@@ -52,8 +52,9 @@ python scripts/export_model.py \
 `--calibration-limit 0` 使用目录内全部图片，递归读取 jpg/jpeg/png/bmp。
 上面使用全部 2299 张 train 图片校准，全部 540 张 val 图片检查，test 保留评估。
 不需要为 PTE 校准传入 YOLO 标注文件。验证是 FP32 与主机 PT2E 的数值检查，
-不是 mAP，也不执行编译后的 NPU。默认 `--max-score-drop 0.20`；检查失败时先看
-`pte_Dedicated_Sram/best.json`，不要将中间 `quantized.pt2` 当成成功的 `.pte`。
+使用主机模型输出。默认 `--min-equivalent-box-iou 0.75`，两版最高分结果同类且框重叠
+达到门限时，`--max-score-drop 0.20` 比较两版最高分。报告中同时保留原候选掉分、
+类别与候选点变化、框 IoU。检查失败时查看 `pte_Dedicated_Sram/gesture_33.json`。
 如果决定放宽门限，应明确记录；门限变化不改善量化质量。
 
 原先 `gesture_detection_all/calibration` 的 280 张已预处理图片仍可使用；

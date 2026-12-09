@@ -47,6 +47,31 @@ private:
 };
 
 /**
+ * @brief Screens INT8 class scores and dequantizes boxes for class-aware NMS.
+ *
+ * Without a grid, the model exposes [1,4,N] normalized XYWH and [1,C,N]
+ * probabilities. With a [1,3,N] FP32 grid of anchor X, anchor Y and stride,
+ * the first output contains DFL distances to decode after score screening.
+ */
+class YoloV8SplitInt8PostProcess : public BasePostProcess {
+public:
+    YoloV8SplitInt8PostProcess(const std::shared_ptr<fwk::iface::TensorIface>& boxes,
+                              const std::shared_ptr<fwk::iface::TensorIface>& scores,
+                              std::vector<yolov8_detection::DetectionResult>& results,
+                              const YoloV8PostProcessParams& params,
+                              const std::shared_ptr<fwk::iface::TensorIface>& decodeGrid = nullptr);
+
+    bool DoPostProcess() override;
+
+private:
+    std::shared_ptr<fwk::iface::TensorIface> m_boxes;
+    std::shared_ptr<fwk::iface::TensorIface> m_scores;
+    std::shared_ptr<fwk::iface::TensorIface> m_decodeGrid;
+    std::vector<yolov8_detection::DetectionResult>& m_results;
+    YoloV8PostProcessParams m_params;
+};
+
+/**
  * @brief Post-processes the four-output YOLOv8 DFL model.
  *
  * The model has three feature maps containing four DFL distributions followed by

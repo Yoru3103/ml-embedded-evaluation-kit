@@ -437,6 +437,130 @@ void YoloV8NewPostProcess::LookupTables::Update(const fwk::iface::QuantParams& p
     }
 }
 
+YoloV8SplitInt8PostProcess::YoloV8SplitInt8PostProcess(
+    const std::shared_ptr<fwk::iface::TensorIface>& boxes,
+    const std::shared_ptr<fwk::iface::TensorIface>& scores,
+    std::vector<yolov8_detection::DetectionResult>& results,
+    const YoloV8PostProcessParams& params,
+    const std::shared_ptr<fwk::iface::TensorIface>& decodeGrid) :
+    m_boxes{boxes}, m_scores{scores}, m_decodeGrid{decodeGrid},
+    m_results{results}, m_params{params}
+{}
+
+bool YoloV8SplitInt8PostProcess::DoPostProcess()
+{
+    m_results.clear();
+
+    if (!m_boxes || !m_scores || m_params.numClasses == 0 || m_params.imageWidth == 0 ||
+        m_params.imageHeight == 0 || !std::isfinite(m_params.scoreThreshold) ||
+        m_params.boxCoordinates == BoxCoordinateFormat::PIXELS) {
+        printf_err("Invalid YOLOv8 split output configuration\n");
+        return false;
+    }
+
+    const auto boxShape   = m_boxes->Shape();
+    const auto scoreShape = m_scores->Shape();
+    if (boxShape.size() != 3 || scoreShape.size() != 3 || boxShape[0] != 1 || boxShape[1] != 4 ||
+        boxShape[2] == 0 || scoreShape[0] != 1 || scoreShape[1] != m_params.numClasses ||
+        scoreShape[2] != boxShape[2]) {
+        printf_err("Expected YOLOv8 split output shapes [1,4,N] and [1,classes,N]\n");
+        return false;
+    }
+
+    OutputReader boxes;
+    OutputReader scores;
+    if (!boxes.Init(m_boxes) || !scores.Init(m_scores) ||
+        boxes.type != fwk::iface::TensorType::INT8 || scores.type != fwk::iface::TensorType::INT8) {
+        printf_err("YOLOv8 split outputs must be INT8 with valid quantization parameters\n");
+        return false;
+    }
+
+    const size_t count     = boxShape[2];
+    const auto* boxValues  = static_cast<const int8_t*>(boxes.data);
+    const auto* scoreValues = static_cast<const int8_t*>(scores.data);
+    if (boxes.elements / 4 != count || scores.elements / m_params.numClasses != count) {
+        printf_err("YOLOv8 split output storage does not match the tensor shapes\n");
+        return false;
+    }
+
+    const float* grid = nullptr;
+    if (m_decodeGrid) {
+        if (m_decodeGrid->Type() != fwk::iface::TensorType::FP32 ||
+            m_decodeGrid->Shape() != std::vector<size_t>{1, 3, count} ||
+            m_decodeGrid->GetNumElements() != 3 * count) {
+            printf_err("Expected the YOLOv8 FP32 decode grid in [1,3,N] layout\n");
+            return false;
+        }
+
+        grid = m_decodeGrid->GetData<float>();
+        if (!grid) {
+            printf_err("YOLOv8 decode grid data is unavailable\n");
+            return false;
+        }
+    }
+
+    // Convert the threshold once using the same FP32 rounding as the reported score.
+    int minimumScore = std::numeric_limits<int8_t>::min();
+    while (minimumScore <= std::numeric_limits<int8_t>::max()) {
+        const float probability = Dequantize(static_cast<int8_t>(minimumScore), scores.quant);
+        if (probability > 0.0F && probability >= m_params.scoreThreshold) {
+            break;
+        }
+        ++minimumScore;
+    }
+
+    // The scores are class-major. Scan each class contiguously and retain the
+    // first class in case of a tie, as in the packed-output postprocessor.
+    std::vector<int8_t> bestScores(scoreValues, scoreValues + count);
+    std::vector<int> bestClasses(count, 0);
+    for (size_t cls = 1; cls < m_params.numClasses; ++cls) {
+        const auto* classScores = scoreValues + cls * count;
+        for (size_t index = 0; index < count; ++index) {
+            if (classScores[index] > bestScores[index]) {
+                bestScores[index]  = classScores[index];
+                bestClasses[index] = static_cast<int>(cls);
+            }
+        }
+    }
+
+    std::vector<yolov8_detection::DetectionResult> candidates;
+    candidates.reserve(std::min(count, static_cast<size_t>(m_params.maxDetections) * 4U));
+    for (size_t index = 0; index < count; ++index) {
+        if (bestScores[index] < minimumScore) {
+            continue;
+        }
+        const auto coordinate = [&](size_t channel) {
+            return Dequantize(boxValues[channel * count + index], boxes.quant);
+        };
+
+        const float probability = Dequantize(bestScores[index], scores.quant);
+        yolov8_detection::DetectionResult result{
+            std::clamp(probability, 0.0F, 1.0F), bestClasses[index]};
+        std::array<float, 4> box{coordinate(0), coordinate(1), coordinate(2), coordinate(3)};
+        if (grid) {
+            const float anchorX = grid[index];
+            const float anchorY = grid[count + index];
+            const float stride  = grid[2 * count + index];
+            const float left    = anchorX - box[0];
+            const float top     = anchorY - box[1];
+            const float right   = anchorX + box[2];
+            const float bottom  = anchorY + box[3];
+            const float width   = static_cast<float>(m_params.imageWidth);
+            const float height  = static_cast<float>(m_params.imageHeight);
+            box = {(left + right) * 0.5F * stride / width,
+                   (top + bottom) * 0.5F * stride / height,
+                   (right - left) * stride / width,
+                   (bottom - top) * stride / height};
+        }
+        if (GetDetectionBox(box[0], box[1], box[2], box[3], m_params, true, result)) {
+            candidates.push_back(result);
+        }
+    }
+
+    ApplyClassAwareNms(candidates, m_results, m_params);
+    return true;
+}
+
 YoloV8NewPostProcess::YoloV8NewPostProcess(
     const std::vector<std::shared_ptr<fwk::iface::TensorIface>>& outputTensors,
     std::vector<yolov8_detection::DetectionResult>& results,
