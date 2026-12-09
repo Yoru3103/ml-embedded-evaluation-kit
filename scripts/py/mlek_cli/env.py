@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import shutil
 import socket
+import string
 import subprocess
 import sys
 
@@ -15,10 +16,35 @@ STRIPPED = ("PYTHONHOME", "PYTHONPATH", "VIRTUAL_ENV", "PIP_CONFIG_FILE", "SSLKE
 COMPILERS = {"atfe": ("clang", "llvm"), "gnu": ("arm-none-eabi-gcc", "gcc"),
              "ac6": ("armclang", "armclang")}
 INSTALL_DIRS = {
-    "atfe": ["Arm/Development Studio */sw/atfe-*/bin"],
+    "atfe": ["Arm/Development Studio */sw/atfe-*/bin", "Arm/atfe-*/bin", "atfe-*/bin"],
     "ac6": ["ArmCompilerforEmbedded*/bin", "Arm/Development Studio */sw/ARMCompiler*/bin"],
-    "gnu": ["Arm GNU Toolchain */bin"],
+    "gnu": ["Arm GNU Toolchain */bin", "Arm GNU Toolchain */*/bin"],
 }
+LINUX_INSTALL_DIRS = {
+    "atfe": ["/opt/atfe*/bin", "/usr/local/atfe*/bin"],
+    "ac6": ["/opt/ARMCompiler*/bin", "/usr/local/ARMCompiler*/bin"],
+    "gnu": ["/usr/local/bin/arm-gnu-toolchain*/bin", "/opt/arm-gnu-toolchain*/bin"],
+}
+
+
+def windows_program_roots() -> list[Path]:
+    """List Windows Program Files roots across all available filesystem drives.
+
+    :returns:   Deduplicated search roots.
+    """
+    candidates = [Path(os.getenv(key, default)) for key, default in
+                  (("ProgramFiles", "C:/Program Files"),
+                   ("ProgramFiles(x86)", "C:/Program Files (x86)"))]
+    if sys.platform == "win32":
+        drives = (os.listdrives() if hasattr(os, "listdrives")
+                  else [f"{letter}:\\" for letter in string.ascii_uppercase])
+        for drive in drives:
+            root = Path(drive)
+            for folder in ("Program Files", "Program Files (x86)"):
+                candidate = root / folder
+                if candidate.is_dir():
+                    candidates.append(candidate)
+    return list(dict.fromkeys(candidates))
 
 
 def detect_platform(override: str | None = None) -> str:
@@ -82,11 +108,12 @@ def resolve_toolchain(platform: str, toolchain: str, machine_cfg: dict) -> tuple
     if not directory and (program := shutil.which(binary)):
         directory = str(Path(program).parent)
     if not directory and platform == "windows":
-        roots = [Path(os.getenv(key, default)) for key, default in
-                 (("ProgramFiles", "C:/Program Files"),
-                  ("ProgramFiles(x86)", "C:/Program Files (x86)"))]
-        matches = sorted(p for root in roots for pattern in INSTALL_DIRS[family]
+        matches = sorted(p for root in windows_program_roots() for pattern in INSTALL_DIRS[family]
                          for p in root.glob(f"{pattern}/{binary}"))
+        directory = str(matches[-1].parent) if matches else ""
+    if not directory and platform in ("linux", "wsl") and sys.platform == "linux":
+        matches = sorted(p for pattern in LINUX_INSTALL_DIRS[family]
+                         for p in Path("/").glob(f"{pattern.lstrip('/')}/{binary}"))
         directory = str(matches[-1].parent) if matches else ""
     return f"bare-metal-{suffix}.cmake", directory or ""
 
@@ -102,14 +129,22 @@ def resolve_fvp_executable(repo_root: Path, platform: str, machine_cfg: dict,
     :returns:           Simulator path.
     """
     name = "FVP_Corstone_SSE-320"
-    default = Path.home() / name / "models/Linux64_GCC-9.3" / name
+    suffix = Path("models/Win64_VC2019") / f"{name}.exe"
+    prepared = repo_root / "resources_downloaded/windows/corstone-320-key0" / suffix
+    if platform == "windows" and prefer_key0 and prepared.is_file():
+        return prepared
+    if configured := (machine_cfg.get("fvp_path") or os.getenv("FVP_PATH")):
+        return Path(configured).expanduser()
+    binary = f"{name}.exe" if platform == "windows" else name
+    if ((platform == "windows" and sys.platform == "win32")
+            or (platform != "windows" and sys.platform == "linux")):
+        if found := shutil.which(binary):
+            return Path(found)
     if platform == "windows":
-        suffix = Path("models/Win64_VC2019") / (name + ".exe")
-        prepared = repo_root / "resources_downloaded/windows/corstone-320-key0" / suffix
-        if prefer_key0 and prepared.is_file():
-            return prepared
-        default = Path("C:/Program Files/Arm") / name / suffix
-    return Path(machine_cfg.get("fvp_path") or os.getenv("FVP_PATH") or default).expanduser()
+        matches = [root / "Arm" / name / suffix for root in windows_program_roots()
+                   if (root / "Arm" / name / suffix).is_file()]
+        return matches[0] if matches else Path("C:/Program Files/Arm") / name / suffix
+    return (Path.home() / name / "models/Linux64_GCC-9.3" / name).expanduser()
 
 
 def detect_wsl_host_ip(machine_cfg: dict) -> str:

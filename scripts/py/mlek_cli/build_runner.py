@@ -116,6 +116,11 @@ def build_firmware(ctx: Context):
     compile_args = [cmake, "--build", ctx.build_dir, "--target", f"mlek_{ctx.usecase}",
                     "-j", ctx.jobs]
     extra = build_environment(ctx)
+    if build["target_platform"] != "native" and not ctx.dry and not ctx.toolchain()[1]:
+        family = "atfe" if build["toolchain"] == "llvm" else build["toolchain"]
+        raise ValueError(f"Toolchain '{family}' compiler not found. "
+                         f"Set machine.{family}_bin in configs/machine.local.toml "
+                         f"or MLEK_{family.upper()}_BIN")
     model_option = "kws_asr_MODEL_PATH_KWS" if ctx.usecase == "kws_asr" else (
         f"{ctx.usecase}_MODEL_PATH")
     model = ctx.root / cache.get(model_option, "")

@@ -49,7 +49,10 @@ ml-embedded-evaluation-kit/
 git clone --recurse-submodules https://github.com/Yoru3103/ml-embedded-evaluation-kit.git
 cd ml-embedded-evaluation-kit
 
-# 第 2 步：创建本机环境配置并填入工具链 / FVP 路径
+# 第 2 步（可选）：若工具链或 FVP 安装在非默认路径，复制并填写本机配置
+# 留空或未创建时将自动探测默认路径：
+#   Windows 自动扫描 PATH 及所有盘符下的 Program Files/Arm（含 D: 盘）；
+#   Linux / WSL 自动扫描 PATH、/usr/local/bin/arm-gnu-toolchain*、/opt 及 ~/FVP_Corstone_SSE-320。
 # Linux / WSL:
 cp configs/machine.example.toml configs/machine.local.toml
 # Windows PowerShell:

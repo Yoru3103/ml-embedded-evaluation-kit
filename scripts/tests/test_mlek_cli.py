@@ -97,6 +97,21 @@ class CliTests(unittest.TestCase):
                 self.assertEqual("172.24.16.1", env.detect_wsl_host_ip({}))
             with patch("subprocess.check_output", side_effect=FileNotFoundError):
                 self.assertEqual("127.0.0.1", env.detect_wsl_host_ip({}))
+        fake_drive = self.root / "drive-d"
+        atfe = fake_drive / "Program Files/Arm/Development Studio 2026.0-1/sw/atfe-pro22.1.0/bin"
+        atfe.mkdir(parents=True)
+        (atfe / "clang.exe").touch()
+        fvp_d = (fake_drive / "Program Files/Arm/FVP_Corstone_SSE-320"
+                 / "models/Win64_VC2019/FVP_Corstone_SSE-320.exe")
+        fvp_d.parent.mkdir(parents=True)
+        fvp_d.touch()
+        with patch.dict(env.os.environ, {}, clear=True), \
+                patch("shutil.which", return_value=None), \
+                patch.object(env, "windows_program_roots",
+                             return_value=[fake_drive / "Program Files"]):
+            self.assertEqual(("bare-metal-llvm.cmake", str(atfe)),
+                             env.resolve_toolchain("windows", "atfe", {}))
+            self.assertEqual(fvp_d, env.resolve_fvp_executable(self.root, "windows", {}))
 
     def test_merge_precedence(self):
         """Resolve all layers, including a local variant and typed final overrides."""
