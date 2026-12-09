@@ -191,6 +191,30 @@ class CliTests(unittest.TestCase):
         self.assertEqual(before, {p: p.read_bytes() for p in self.root.rglob("*") if p.is_file()})
         self.assertFalse((self.root / "build").exists())
 
+    def test_shared_model_output(self):
+        """Use one model directory across separate WSL and Windows checkouts."""
+        windows_root = self.root / "windows-checkout"
+        shutil.copytree(self.root / "configs", windows_root / "configs")
+        shared = windows_root / "build/models"
+        local = self.root / "configs/machine.local.toml"
+        local.write_text(f'[machine.wsl]\nmodel_output_root = "{shared.as_posix()}"\n',
+                         encoding="utf-8")
+        name, variant = "qrcode", "pte_fvp_dedicated"
+        wsl = config.resolve(self.root, name, "wsl", variant)
+        windows = config.resolve(windows_root, name, "windows", variant)
+        self.assertEqual(shared / name / variant, Path(wsl["model"]["output_dir"]))
+        self.assertEqual(self.root / f"build/{name}/{variant}",
+                         self.root / wsl["build"]["build_dir"])
+        self.assertEqual(self.root / wsl["model"]["output_dir"],
+                         windows_root / windows["model"]["output_dir"])
+        override = config.resolve(self.root, name, "wsl", variant, ["model.output_dir=custom"])
+        self.assertEqual("custom", override["model"]["output_dir"])
+
+        qoperator = config.resolve(self.root, name, "wsl", "qoperator_fvp")
+        ctx = Context(self.root, qoperator, argparse.Namespace(dry_run=True, jobs=1))
+        self.assertEqual(shared / name / "qoperator_fvp/tflm_Dedicated_Sram/best_int8_vela.tflite",
+                         contract.planned_artifact(ctx))
+
     def test_export_handoff(self):
         """Check a relocated exporter report and propagate rectangular input dimensions."""
         output = self.root / "export"
@@ -258,13 +282,18 @@ class CliTests(unittest.TestCase):
             self.assertIn(flag, plan)
         self.assertNotIn("bash -c", plan)
 
-    def test_windows_all_rejects_linux_export_before_setup(self):
-        """Report the model-export handoff before spending time on Windows setup."""
+    def test_windows_requires_wsl_export(self):
+        """Explain the WSL model handoff in Windows all and build diagnostics."""
         with patch.dict(cli.ACTIONS, setup=MagicMock(side_effect=AssertionError("setup ran"))):
             report = self.invoke("all", "qrcode", "--variant", "pte_fvp_dedicated",
                                  "--platform", "windows", "--run", status=1)
         self.assertIn("Run on Linux/WSL: python3 mlek.py compile qrcode", report)
         self.assertIn("export_report.json", report)
+
+        report = self.invoke("build", "qrcode", "--variant", "pte_fvp_dedicated",
+                             "--platform", "windows", status=1)
+        self.assertIn("export_report.json", report)
+        self.assertIn("machine.wsl.model_output_root", report)
 
     def test_remote_camera_guidance(self):
         """Provide the correct Windows startup command when a WSL probe cannot connect."""

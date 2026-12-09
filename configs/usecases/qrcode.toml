@@ -287,8 +287,6 @@ format = "tflm"
 source_model = "resources_downloaded/yolo_QRcode/best_bifpn_gray_qop_int8_boardcal_20260819.onnx"
 extra_args = []
 notes = "The exporter reads seven */input.bmp fixtures from yolo_QRcode/compare_result."
-output_dir = "build/models/qrcode/qoperator_fvp"
 
 [variants.qoperator_fvp.build]
 framework = "tflm"
-model_path = "build/models/qrcode/qoperator_fvp/tflm_Dedicated_Sram/best_int8_vela.tflite"

@@ -136,8 +136,30 @@ Windows 可原生执行 Vela，例如 `python mlek.py compile coco_detection --v
 统一权重导出（含 PT2E 和 onnx2tf）、QR QOperator、手部姿态 PT2E、手势 `fastcache_384k`
 和 `asr_zh` 重新导出在 Linux／WSL 执行。Windows `all` 会在环境准备前给出交接提示。
 Windows `img_class/et_fvp` 的 `setup` 准备运行环境，预编译 PTE 按 `show` 中的路径放置。
-在 WSL 中进入同一仓库，准备配置指定的模型、校准文件和工具环境后运行以下示例。
-分别维护两个检出时，将生成的模型与合同一起复制，再在 Windows 执行 `build`。
+
+### WSL 编译模型，Windows 构建固件
+
+WSL 和 Windows 操作同一份检出时，`build/models/<usecase>/<variant>` 指向同一目录。
+分别使用两份检出时，可在 WSL 检出的 `configs/machine.local.toml` 中配置共享模型根目录。
+以下示例的 Windows 检出位于 `D:\work\mlek-client`。
+
+```toml
+[machine.wsl]
+model_output_root = "/mnt/d/work/mlek-client/build/models"
+```
+
+WSL 的 `compile qrcode --variant pte_fvp_dedicated` 会将 PTE、导出报告和标签写入该目录下的
+`qrcode/pte_fvp_dedicated/`。Windows 的 `build` 使用默认模型目录即可，阈值等固件参数可独立修改。
+两份检出的固件仍各自生成到 `build/<usecase>/<variant>`。显式设置的 `model.output_dir`
+优先于共享根目录。模型或标签保存在输出目录之外时，确保 Windows 也能访问这些文件。
+
+```powershell
+# WSL 模型导出完成后，在 Windows 检出执行
+python mlek.py setup qrcode --variant pte_fvp_dedicated
+python mlek.py build qrcode --variant pte_fvp_dedicated --set build.cmake_options.qrcode_SCORE_THRESHOLD=0.3
+```
+
+在 WSL 中准备预设所需的模型、校准文件和工具环境后运行以下示例。
 
 ```sh
 python3 mlek.py setup hand_pose --variant pte_fvp_dedicated --platform wsl

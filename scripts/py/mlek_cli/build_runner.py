@@ -7,6 +7,7 @@ import os
 import shutil
 
 from . import windows_configure
+from .compile_runner import requires_linux
 from .contract import contract_path, load_contract, planned_artifact, sha256
 from .runtime import Command, Context, write_json
 
@@ -99,7 +100,11 @@ def build_firmware(ctx: Context):
     build = ctx.cfg["build"].copy()
     if build.get("from_contract"):
         path = contract_path(ctx)
-        ctx.require(path, "Run the compile stage first")
+        guidance = ("Run the compile stage on Linux/WSL with the same variant. "
+                    "Use the same checkout or set machine.wsl.model_output_root "
+                    "in the WSL checkout to the mounted Windows build/models directory"
+                    if ctx.windows and requires_linux(ctx) else "Run the compile stage first")
+        ctx.require(path, guidance)
         if path.is_file():
             build.update(load_contract(path, ctx.cfg["model"], build))
         elif not build.get("model_path"):

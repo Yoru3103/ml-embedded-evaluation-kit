@@ -225,9 +225,10 @@ python mlek.py build img_class --variant tflm_fvp --set build.input_path=resourc
 | `img_class/et_fvp` 默认 ExecuTorch PTE 准备 | 使用兼容的预编译 PTE，路径见 `show` | 可通过 `setup` 准备模型 |
 
 Windows 对 Linux／WSL 专用编译运行 `compile` 时会给出 WSL 命令。用 `all` 时，入口在安装依赖前
-提示交接流程。分别使用两份检出时，保留编译输出目录内的模型、契约（`export_report.json` 或
-`compile_contract.json`）和引用文件的相对路径，在 Windows 上单独执行 `setup`、`build`、`run`。
-完整的 WSL 编译和 Windows 构建例子见 [统一 CLI 手册](docs/sections/unified_cli.md#windowslinux-和-wsl)。
+提示交接流程。WSL 与 Windows 使用同一份检出时，共用 `build/models`。使用两份检出时，在 WSL 的
+`configs/machine.local.toml` 中为 `[machine.wsl]` 设置 `model_output_root`，指向 Windows 检出的
+`build/models` 挂载路径。WSL 导出完成后，Windows 用同一预设执行 `setup`、`build`、`run`。
+路径和命令示例见 [统一 CLI 手册](docs/sections/unified_cli.md#wsl-编译模型windows-构建固件)。
 
 ### WSL + Windows 摄像头 VSI 采集（双端启动）
 

@@ -213,8 +213,9 @@ def directories(profile: dict, name: str, variant: str):
     :param name:    Profile name.
     :param variant: Variant name.
     """
+    model_root = Path(profile["machine"].get("model_output_root") or "build/models").expanduser()
     for section, key, value in (("build", "build_dir", f"build/{name}/{variant}"),
-                                ("model", "output_dir", f"build/models/{name}/{variant}"),
+                                ("model", "output_dir", (model_root / name / variant).as_posix()),
                                 ("package", "output_dir", f"build/packages/{name}/{variant}")):
         table = profile.setdefault(section, {})
         table[key] = table.get(key) or value

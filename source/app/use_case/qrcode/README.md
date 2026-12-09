@@ -50,7 +50,9 @@ python mlek.py send qrcode resources/qrcode/smaples/01.bmp --variant uart_fpga -
 
 ### 已有模型和构建环境
 
-同一预设的模型和报告已经生成时，直接构建并运行。默认 PTE 导出报告位于 `build/models/qrcode/pte_fvp_dedicated/export_report.json`。迁移到独立的 Windows checkout 时，复制模型输出目录，保留报告、PTE 和引用文件的相对位置，并在 Windows 为该预设执行 `setup`，再运行下面两条命令。
+默认 PTE 导出报告位于 `build/models/qrcode/pte_fvp_dedicated/export_report.json`。
+WSL 和 Windows 使用两份检出时，可将 WSL 的模型输出根目录指向 Windows 的 `build/models`。
+模型导出完成后，在 Windows 为同一预设执行 `setup`，然后构建并运行。见 [跨平台模型交接](../../../../docs/sections/unified_cli.md#wsl-编译模型windows-构建固件)。
 
 ```sh
 python mlek.py build qrcode --variant pte_fvp_dedicated

@@ -196,9 +196,9 @@ def linux_plan(ctx: Context):
     contract = contract_path(ctx).name
     message = ("Run on Linux/WSL: " + shlex.join(retry)
                + "\nPrepare the Linux/WSL environment first: " + shlex.join(setup)
-               + f"\nFor a Windows build, copy the compiled model and {contract}, keeping the "
-                 "relative paths of the files referenced by the contract. Then use Windows setup "
-                 "and build with the same use case and variant.")
+               + f"\nMake the compiled model and {contract} available to Windows. Use the same "
+                 "checkout or configure machine.wsl.model_output_root in the WSL checkout. "
+                 "Then run Windows setup and build with the same use case and variant.")
     if not ctx.dry:
         raise ValueError(message)
     print(message)
