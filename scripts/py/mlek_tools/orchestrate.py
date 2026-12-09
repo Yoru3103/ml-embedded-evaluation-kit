@@ -103,6 +103,10 @@ def _run_optimize_phase(
     # pylint: disable=too-many-branches
     optimize_tflite = tflite_config.enabled and tflite_config.run_vela
     optimize_executorch = executorch_config.enabled and executorch_config.run_lowering
+    unoptimized = []
+    if optimize_tflite:
+        unoptimized = [model_path for use_case in use_cases for model_path in
+                       find_unoptimized_tflite_files(downloads_dir / use_case.name)]
     executorch_optimization_context = ExecuTorchOptimizationContext(
         python_env=python_env,
         executorch_config=executorch_config,
@@ -119,7 +123,6 @@ def _run_optimize_phase(
             futures: typing.List[concurrent.futures.Future] = []
 
             if optimize_tflite:
-                unoptimized = find_unoptimized_tflite_files(downloads_dir)
                 futures += submit_tflite_optimizations(
                     executor,
                     unoptimized,
@@ -142,7 +145,7 @@ def _run_optimize_phase(
         skipped = False
 
         if optimize_tflite:
-            for model_path in find_unoptimized_tflite_files(downloads_dir):
+            for model_path in unoptimized:
                 for config in tflm_npu_configs:
                     skipped = run_vela(
                         config,

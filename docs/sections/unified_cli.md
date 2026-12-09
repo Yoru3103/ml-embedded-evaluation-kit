@@ -21,23 +21,22 @@ SPDX-License-Identifier: Apache-2.0
 
    如果已有当前分支的检出，进入该目录后执行 `git submodule update --init --recursive`。
 
-2. 将 `configs/machine.example.toml` 复制为 `configs/machine.local.toml`。填写本机的交叉编译器
-   `bin` 目录及 Corstone-320 FVP 可执行文件路径。Linux/WSL 使用
-   `cp configs/machine.example.toml configs/machine.local.toml`，PowerShell 使用
-   `Copy-Item configs/machine.example.toml configs/machine.local.toml`。准备 Python 3.10–3.12，
-   其中 Python 3.10 运行 CLI 前需安装 `tomli`。工具安装详见
-   [构建文档](building.md)和 [Windows 构建指南](windows.md)。
+2. 安装宿主 Python、交叉编译器和用于仿真的 FVP。自动探测不到工具或需要固定版本时，在
+   `configs/machine.local.toml` 填写所用宿主的路径，见 [本机工具链与 FVP 配置](../../README.md#本机工具链与-fvp-配置)。
 
-3. 先试用带默认下载资源的图像分类，然后将 `img_class` 换为所需用例。
+3. 使用统一入口单独准备环境，再构建和运行带默认资源的图像分类用例。以下为 Windows 命令，
+   Linux／WSL 使用 `python3 mlek.py`。`setup` 会按预设准备依赖和默认资源。
 
-   ```sh
-   python mlek.py all img_class --run
+   ```powershell
+   py -3.12 .\mlek.py setup img_class --variant tflm_fvp
+   py -3.12 .\mlek.py build img_class --variant tflm_fvp
+   py -3.12 .\mlek.py run img_class --variant tflm_fvp
    ```
 
-   `all` 依序执行 `setup`、`compile` 和 `build`。`--run` 追加运行阶段。对于 FPGA，
-   使用对应 variant 和 `--package` 生成 SD 卡文件，再将固件加载到板上。自定义模型需按
-   `show` 中的路径准备权重、预编译模型及标签等文件。下列命令分别列出目录、查看生效配置和预览
-   构建命令。通用入口为 `python mlek.py all <usecase> --run`。Linux 上可使用 `python3`。
+   一键执行可用 `python mlek.py all <usecase> --run`。`all` 依序执行 `setup`、`compile`
+   和 `build`，`--run` 追加运行阶段。对于 FPGA，使用对应 variant 和 `--package` 生成
+   SD 卡文件。自定义模型按照用例说明在 `setup` 和 `build` 之间执行 `compile`。下列命令
+   分别列出用例、查看生效配置和预览构建命令。
 
    ```sh
    python mlek.py list
@@ -117,7 +116,8 @@ CLI 通过 Python 主机平台识别原生 Windows，在 Linux 上通过 `WSL_DI
 Microsoft 标识识别 WSL。用 `--platform linux|wsl|windows` 可显式选择配置层和命令生成方式，
 常用于 `show` 和 `--dry-run`。实际执行时应在对应主机运行命令。
 
-Windows 的 `setup` 通过 Python 3.12 准备和维护以下环境。
+Windows 的 `setup` 通过 Python 3.12 准备和维护以下环境。所需包及其版本满足要求时直接复用，
+并按所选预设补齐专属依赖和默认资源。
 
 | 环境 | 用途 |
 | --- | --- |
@@ -133,7 +133,9 @@ Windows 上 TFLM 使用 AC6 或 ATFE，ExecuTorch 使用 ATFE 或 GNU。用例�
 GCC，直接运行生成的主机程序。
 
 Windows 可原生执行 Vela，例如 `python mlek.py compile coco_detection --variant tflm_fvp_dedicated`。
-PT2E、onnx2tf 和 `asr_zh` 导出在 Linux/WSL 执行，Windows 上相关编译模式会打印 WSL 命令。
+统一权重导出（含 PT2E 和 onnx2tf）、QR QOperator、手部姿态 PT2E、手势 `fastcache_384k`
+和 `asr_zh` 重新导出在 Linux／WSL 执行。Windows `all` 会在环境准备前给出交接提示。
+Windows `img_class/et_fvp` 的 `setup` 准备运行环境，预编译 PTE 按 `show` 中的路径放置。
 在 WSL 中进入同一仓库，准备配置指定的模型、校准文件和工具环境后运行以下示例。
 分别维护两个检出时，将生成的模型与合同一起复制，再在 Windows 执行 `build`。
 

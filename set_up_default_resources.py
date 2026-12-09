@@ -115,9 +115,8 @@ def set_up_resources_with_defaults(
 
     # Install mlek_tools as an editable package so entry-point scripts
     # (gen-audio, gen-model-cpp, pte-ops-dump, …) are available in the venv.
-    python_env.pip_install_if_needed(
+    python_env.pip_install(
         package_specs=["-e", _current_file_dir / "scripts" / "py"],
-        installed_names=["mlek-tools"],
     )
 
     # Install CI test-suite dependencies so tests/ci/ can run from the venv.

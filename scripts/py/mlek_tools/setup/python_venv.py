@@ -105,7 +105,7 @@ class PythonEnv:
         if not package_args and not requirements_args:
             raise ValueError("No package specs or requirements files supplied.")
 
-        command = [str(self.python), "-m", "pip", "install"]
+        command = [str(self.python), str(Path(__file__).with_name("ensure_requirements.py"))]
         for requirements_file in requirements_args:
             command.extend(["-r", requirements_file])
         command.extend(package_args)

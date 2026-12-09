@@ -138,6 +138,9 @@ def main(argv: list[str] | None = None, root: Path = ROOT) -> int:
             raise ValueError("--jobs must be positive")
         if getattr(args, "timeout", None) is not None and args.timeout < 0:
             raise ValueError("--timeout must be nonnegative")
+        if (args.command == "all" and ctx.windows and not ctx.dry
+                and compile_runner.requires_linux(ctx)):
+            compile_runner.linux_plan(ctx)
         print(f"{cfg['meta']['name']} / {cfg['variant']} on {cfg['platform']}\n"
               f"Venv {ctx.venv()}\nToolchain {ctx.toolchain()[0]}\nBuild {ctx.build_dir}\n"
               f"Clear inherited {', '.join(STRIPPED)}")

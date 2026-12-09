@@ -13,6 +13,16 @@ from .runtime import Command, Context, write_json
 LINUX_MODEL_MODES = ("export_model", "hand_pose_pt2e", "asr_zh", "qrcode_qoperator")
 
 
+def requires_linux(ctx: Context) -> bool:
+    """Check whether the selected model is to be compiled on Linux or WSL.
+
+    :param ctx: Invocation.
+    :returns:   Whether this model compilation requires Linux or WSL.
+    """
+    model = ctx.cfg["model"]
+    return bool(model.get("linux_only")) or model["mode"] in LINUX_MODEL_MODES
+
+
 def options(model: dict, mapping: dict) -> Command:
     """Translate configured values into argument pairs.
 
@@ -89,6 +99,22 @@ def adapter(model: dict) -> Command:
     return prefix + options(model, mapping)
 
 
+def check_default_model(ctx: Context, artifact: str):
+    """Verify the default model and publish its contract when the preset uses one.
+
+    :param ctx:         Invocation.
+    :param artifact:    Resolved default model path.
+    """
+    build = ctx.cfg["build"]
+    guidance = f"Run mlek.py setup {ctx.cfg['meta']['name']}"
+    if ctx.windows and build["framework"] == "executorch":
+        guidance = "Provide a compatible precompiled PTE or prepare it on Linux/WSL first"
+    path = ctx.root / artifact
+    ctx.require(path, guidance)
+    if build.get("from_contract"):
+        publish(ctx, path)
+
+
 def compile_model(ctx: Context):
     """Execute the selected compiler or validate a supplied model.
 
@@ -98,13 +124,11 @@ def compile_model(ctx: Context):
     build = ctx.cfg["build"]
     mode = model["mode"]
     artifact = build.get("model_path") or model.get("source_model", "")
-    if ctx.windows and (model.get("linux_only") or mode in LINUX_MODEL_MODES):
+    if ctx.windows and requires_linux(ctx):
         linux_plan(ctx)
         return
     if mode == "default_resource":
-        ctx.require(ctx.root / artifact, f"Run mlek.py setup {ctx.cfg['meta']['name']}")
-        if build.get("from_contract"):
-            publish(ctx, ctx.root / artifact)
+        check_default_model(ctx, artifact)
         return
     if mode == "external":
         publish(ctx, ctx.root / (model.get("source_model") or artifact))
@@ -168,7 +192,13 @@ def linux_plan(ctx: Context):
         retry.extend(["--jobs", str(ctx.args.jobs)])
     for setting in ctx.args.settings:
         retry.extend(["--set", setting])
-    message = "Run on Linux/WSL: " + shlex.join(retry)
+    setup = retry[:2] + ["setup", *retry[3:]]
+    contract = contract_path(ctx).name
+    message = ("Run on Linux/WSL: " + shlex.join(retry)
+               + "\nPrepare the Linux/WSL environment first: " + shlex.join(setup)
+               + f"\nFor a Windows build, copy the compiled model and {contract}, keeping the "
+                 "relative paths of the files referenced by the contract. Then use Windows setup "
+                 "and build with the same use case and variant.")
     if not ctx.dry:
         raise ValueError(message)
     print(message)

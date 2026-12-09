@@ -38,9 +38,9 @@ ml-embedded-evaluation-kit/
 
 ### 环境前提
 
-- **Python 3.10 – 3.12**（Python 3.10 需先执行 `pip install tomli`；Python 3.11+ 零第三方依赖启动）。
-- **至少一套 Arm 交叉工具链**：Linux/WSL 推荐 GNU Arm Toolchain (`arm-none-eabi-gcc`)；Windows 推荐 Arm Toolchain for Embedded (ATFE) 或 Arm Compiler 6 (AC6)。
-- **Corstone-320 FVP** 或 **MPS4 FPGA 开发板**（详见 [构建前提](docs/sections/building.md#build-prerequisites) 与 [Windows 构建指南](docs/sections/windows.md)）。
+- **Python**。Windows 安装 Python 3.12 和 Python Launcher。Linux／WSL 使用 Python 3.10–3.12，其中 Python 3.10 的启动环境需要 `tomli`。
+- **Arm 交叉工具链**。Windows 推荐 ATFE，TFLM 也可用 AC6。Linux／WSL 通常使用 GNU Arm Toolchain，并在本机安装 CMake 及 Ninja 或 Make。
+- **目标环境**。FVP 仿真需安装 Corstone-320 FVP，FPGA 部署使用 MPS4 开发板。见 [构建前提](docs/sections/building.md#build-prerequisites) 和 [Windows 构建指南](docs/sections/windows.md)。
 
 ### 子命令
 
@@ -90,29 +90,76 @@ ml-embedded-evaluation-kit/
 python mlek.py build img_class --variant tflm_fvp --jobs 8 --set build.input_path=resources/img_class/samples/dog.bmp --dry-run
 ```
 
-### 3 步跑通第一个用例
+### 首次克隆
 
 ```sh
-# 第 1 步：拉取仓库与子模块（若已克隆则仅执行 git submodule update）
 git clone --branch refactor/unified-cli --recurse-submodules https://github.com/Yoru3103/ml-embedded-evaluation-kit.git
 cd ml-embedded-evaluation-kit
-
-# 第 2 步（可选）：若工具链或 FVP 安装在非默认路径，复制并填写本机配置
-# 留空或未创建时将自动探测默认路径：
-#   Windows 自动扫描 PATH 及所有盘符下的 Program Files/Arm（含 D: 盘）；
-#   Linux / WSL 自动扫描 PATH、/usr/local/bin/arm-gnu-toolchain*、/opt 及 ~/FVP_Corstone_SSE-320。
-# Linux / WSL:
-cp configs/machine.example.toml configs/machine.local.toml
-# Windows PowerShell:
-# Copy-Item configs/machine.example.toml configs/machine.local.toml
-
-# 第 3 步：一键准备资源、编译并运行 FVP（以图像分类 img_class 为例）
-python mlek.py all img_class --variant tflm_fvp --run
 ```
 
-Windows 的环境准备使用 Python 3.12 和 Python Launcher。Linux／WSL 中可用 `python3` 执行同样的
-命令。图像分类使用默认资源，FVP 启动后可在终端查看分类结果。其他用例所需模型和数据请查看
-[对应模块指南](#4-全部-18-个业务用例入口总表)。
+### 本机工具链与 FVP 配置
+
+`mlek.py` 会自动查找已经安装的交叉编译器和 FVP。需要手动指定路径或固定所用版本时，编辑
+`configs/machine.local.toml`，仅填写要覆盖的字段。该文件已被 Git 忽略。`atfe_bin` 和
+`gnu_bin` 指向编译器的 `bin` 目录，`fvp_path` 指向 FVP 可执行文件。以下路径为示例。
+
+```toml
+[machine]
+default_jobs = 8
+
+[machine.windows]
+atfe_bin = "D:/Program Files/Arm/Development Studio 2026.0-1/sw/atfe-pro22.1.0/bin"
+fvp_path = "D:/Program Files/Arm/FVP_Corstone_SSE-320/models/Win64_VC2019/FVP_Corstone_SSE-320.exe"
+
+[machine.linux]
+gnu_bin = "/opt/arm-gnu-toolchain/bin"
+fvp_path = "/opt/FVP_Corstone_SSE-320/models/Linux64_GCC-9.3/FVP_Corstone_SSE-320"
+```
+
+只需填写你使用的宿主。WSL 继承 `[machine.linux]`，有不同的路径时可用 `[machine.wsl]`
+覆盖。Windows 可以用正斜杠填写路径。其他字段见 [本机配置模板](configs/machine.example.toml)。
+在下面的 `build` 和 `run` 命令后加 `--dry-run`，可分别预览构建命令和 FVP 路径。
+
+### 单独准备环境和分步运行
+
+**环境准备的入口是 `mlek.py setup <用例> --variant <预设>`。** 它会创建或复用仓库内的
+Python 虚拟环境。已安装的包满足版本要求时直接复用，切换用例时按当前预设补齐依赖和默认资源。
+Windows 上 CMake 和 Ninja 由独立的 `resources_downloaded/windows-tools/env` 管理，TFLM
+和 ExecuTorch 使用各自的模型环境。构建和运行会自动使用对应环境。
+
+对 `img_class` 这类默认资源预设，原有的 `set_up_default_resources.py` 由 `setup` 在内部
+调用，负责下载默认资源并按预设准备 NPU 模型。自备模型所需的权重、PTE 和标签按
+[对应模块指南](#4-全部-18-个业务用例入口总表) 放置。
+
+Windows PowerShell 使用以下命令。第一条只执行环境和资源准备阶段。
+
+```powershell
+py -3.12 .\mlek.py setup img_class --variant tflm_fvp
+py -3.12 .\mlek.py build img_class --variant tflm_fvp
+py -3.12 .\mlek.py run img_class --variant tflm_fvp
+```
+
+Linux／WSL 使用以下命令。
+
+```sh
+python3 mlek.py setup img_class --variant tflm_fvp
+python3 mlek.py build img_class --variant tflm_fvp
+python3 mlek.py run img_class --variant tflm_fvp
+```
+
+启动 FVP 后，可在终端查看分类结果。环境和模型已经就绪时，改源码后直接执行 `build`，
+已有固件时直接执行 `run`。换到需要其他环境或默认资源的预设时，为该预设执行 `setup`。
+需要导出模型或登记已有模型契约的预设，按模块说明在 `setup` 和 `build` 之间执行 `compile`。
+
+### 一键执行
+
+希望依次完成环境准备、模型阶段、构建和 FVP 运行时，使用 `all --run`。
+
+```powershell
+py -3.12 .\mlek.py all img_class --variant tflm_fvp --run
+```
+
+Linux／WSL 使用 `python3 mlek.py all img_class --variant tflm_fvp --run`。
 
 ### 三层配置与参数修改指引
 
@@ -168,9 +215,19 @@ python mlek.py build img_class --variant tflm_fvp --set build.input_path=resourc
 - **环境与工具链隔离**：
   - **Linux / WSL**：共用 `resources_downloaded/env`（以及可选的 `env-onnx2tf`），默认使用 GNU 交叉工具链（`minimind2_small` 使用 ATFE）。
   - **原生 Windows**：自动隔离三套 Python 3.12 环境（`windows-tools/env`、`windows/env`、`windows-executorch/env`）；TFLM 支持 `ac6`/`atfe`（禁用 `gnu`），ExecuTorch 支持 `atfe`/`gnu`（禁用 `ac6`）。
-- **模型编译 (`compile`) 平台边界**：
-  - **Vela 编译**（如 `coco_detection`、`qrcode/tflm_*`）在 Windows、Linux、WSL 均原生支持。
-  - **PT2E 量化、onnx2tf、`asr_zh` 导出**等依赖 Linux/WSL 生态的流程，在 Windows 上执行时会自动阻断并打印可直接复制执行的 WSL 命令。
+### 模型编译与固件构建的宿主选择
+
+| 模型阶段 | 原生 Windows | Linux／WSL |
+| --- | --- | --- |
+| 已有 `.pte` 或已编译 `.tflite` | 直接使用模型，需契约的预设可用 `model.mode=external` 登记 | 同样支持 |
+| 对量化 `.tflite` 执行 Vela，例如 `coco_detection/tflm_fvp_dedicated`、`qrcode/tflm_fvp_dedicated` | 支持 | 支持 |
+| QR Code 权重导出和 QOperator ONNX 路线、手部姿态 PT2E、手势 `fastcache_384k`、中文 ASR 重新导出 | 使用 Linux／WSL 生成的模型与契约，再构建 Windows 固件 | 支持相应导出预设 |
+| `img_class/et_fvp` 默认 ExecuTorch PTE 准备 | 使用兼容的预编译 PTE，路径见 `show` | 可通过 `setup` 准备模型 |
+
+Windows 对 Linux／WSL 专用编译运行 `compile` 时会给出 WSL 命令。用 `all` 时，入口在安装依赖前
+提示交接流程。分别使用两份检出时，保留编译输出目录内的模型、契约（`export_report.json` 或
+`compile_contract.json`）和引用文件的相对路径，在 Windows 上单独执行 `setup`、`build`、`run`。
+完整的 WSL 编译和 Windows 构建例子见 [统一 CLI 手册](docs/sections/unified_cli.md#windowslinux-和-wsl)。
 
 ### WSL + Windows 摄像头 VSI 采集（双端启动）
 

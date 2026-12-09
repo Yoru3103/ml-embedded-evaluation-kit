@@ -258,6 +258,14 @@ class CliTests(unittest.TestCase):
             self.assertIn(flag, plan)
         self.assertNotIn("bash -c", plan)
 
+    def test_windows_all_rejects_linux_export_before_setup(self):
+        """Report the model-export handoff before spending time on Windows setup."""
+        with patch.dict(cli.ACTIONS, setup=MagicMock(side_effect=AssertionError("setup ran"))):
+            report = self.invoke("all", "qrcode", "--variant", "pte_fvp_dedicated",
+                                 "--platform", "windows", "--run", status=1)
+        self.assertIn("Run on Linux/WSL: python3 mlek.py compile qrcode", report)
+        self.assertIn("export_report.json", report)
+
     def test_remote_camera_guidance(self):
         """Provide the correct Windows startup command when a WSL probe cannot connect."""
         cfg = config.resolve(self.root, "img_class", "wsl", "vsi_camera")
@@ -367,7 +375,11 @@ class CliTests(unittest.TestCase):
                            "--dry-run")
         self.assertIn("windows-tools", plan)
         self.assertIn("windows-executorch", plan)
-        self.assertIn("uninstall -y cmake ninja", plan)
+        self.assertNotIn("uninstall -y cmake ninja", plan)
+        self.assertNotIn("set_up_default_resources.py", plan)
+        self.assertIn("executorch==", plan)
+        tflm = self.invoke("setup", "img_class", "--platform", "windows", "--dry-run")
+        self.assertIn("--requirements-file scripts/py/requirements-model.txt", tflm)
 
     def test_helper_lifetime(self):
         """Reap a companion process after FVP raises or exceeds its deadline."""
