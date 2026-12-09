@@ -52,7 +52,7 @@ logger.info("Verbosity level is set to " + level[verbosity])
 
 # Default Server configuration
 default_address       = ('127.0.0.1', 6000)
-default_authkey       = 'vsi_video'
+default_authkey       = os.environ.get("VSI_VIDEO_AUTHKEY", "vsi_video")
 
 # Supported file extensions
 video_file_extensions = ('wmv', 'avi', 'mp4')
@@ -518,12 +518,17 @@ class VideoServer:
     def run(self):
         logger.info("Video server started")
 
-        try:
-            conn = self.listener.accept()
-            logger.info(f'Connection accepted {self.listener.address}')
-        except Exception:
-            logger.error("Connection not accepted")
-            return
+        while True:
+            try:
+                conn = self.listener.accept()
+                logger.info(f'Connection accepted {self.listener.address}')
+                break
+            except (EOFError, ConnectionError):
+                # A TCP readiness probe disconnects before the authentication exchange.
+                continue
+            except Exception:
+                logger.error("Connection not accepted")
+                return
 
         while True:
             try:

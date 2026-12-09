@@ -1,0 +1,142 @@
+# SPDX-FileCopyrightText: Copyright 2026 Arm Limited and/or its affiliates
+# <open-source-office@arm.com>
+# SPDX-License-Identifier: Apache-2.0
+"""Dispatch to repository exporters and publish the compile-to-build handoff."""
+
+import shlex
+
+from .config import resolve
+from .contract import contract_path, load_contract, planned_artifact, publish
+from .runtime import Command, Context, write_json
+
+
+def options(model: dict, mapping: dict) -> Command:
+    """Translate configured values into argument pairs.
+
+    :param model:   Input settings.
+    :param mapping: Setting to option name.
+    :returns:       Arguments with empty optional fields omitted.
+    """
+    args = []
+    for key, flag in mapping.items():
+        if model.get(key):
+            args.extend([flag, str(model[key])])
+    return args
+
+
+def export_command(model: dict) -> Command:
+    """Build the invocation of the unified repository exporter.
+
+    :param model:   Model section.
+    :returns:       Script name and arguments.
+    """
+    mapping = {"source_model": "--model", "output_dir": "--output-dir",
+               "image_size": "--image-size",
+               "image_width": "--image-width", "image_height": "--image-height",
+               "calibration_dir": "--calibration-dir", "validation_dir": "--validation-dir",
+               "preprocessing": "--preprocessing", "output_type": "--output-type",
+               "data_yaml": "--data", "accelerator_config": "--target",
+               "system_config": "--system-config", "vela_config": "--vela-config",
+               "arena_cache_size": "--arena-cache-size", "memory_mode": "--memory-mode"}
+    target = model["format"]
+    if model.get("preprocessing") == "crop":
+        model = model | {"preprocessing": "mlek-crop"}
+    return ["scripts/export_model.py", "--to", "tflite" if target == "tflm" else target,
+            *options(model, mapping)]
+
+
+def adapter(model: dict) -> Command:
+    """Select an existing model-specific compiler.
+
+    :param model:   Model settings.
+    :returns:       Python script or module and arguments.
+    """
+    mode = model["mode"]
+    if mode == "export_model":
+        return export_command(model)
+    if mode == "vela":
+        mapping = {"accelerator_config": "--accelerator-config", "system_config": "--system-config",
+                   "memory_mode": "--memory-mode", "vela_config": "--config",
+                   "arena_cache_size": "--arena-cache-size", "output_dir": "--output-dir"}
+        return ["-m", "ethosu.vela", model["source_model"], *options(model, mapping)]
+    if mode == "asr_zh":
+        actions = {"prepare": "prepare_asr_zh", "int8_state": "export_asr_zh_int8_state",
+                   "shared": "recompile_asr_zh_shared_pte"}
+        action = model.get("sub_action", "prepare")
+        if action not in actions:
+            raise ValueError(f"Unknown ASR export sub_action {action}")
+        return [f"scripts/model_export/asr_zh/{actions[action]}.py",
+                *options(model, {"source_model": "--zipformer-root"})]
+    adapters = {
+        "qrcode_qoperator": (["scripts/export_qrcode_qoperator.py"],
+                             {"source_model": "--model", "output_dir": "--output-dir"}),
+        "fastcache": (["scripts/model_export/tools/compile_fastcache.py"],
+                      {"source_model": "--model-root", "output_dir": "--output-root",
+                       "format": "--format", "accelerator_config": "--target",
+                       "memory_mode": "--memory-mode", "system_config": "--system-config"}),
+        "hand_pose_pt2e": (["scripts/py/requantize_hand_pose.py"],
+                           {"source_model": "--weights", "output_dir": "--output"}),
+        "pico_face": (["-m", "mlek_tools.pico_face.export"],
+                      {"source_model": "--checkpoints", "output_dir": "--output",
+                       "vela_config": "--vela-config", "memory_mode": "--memory-mode"}),
+    }
+    prefix, mapping = adapters[mode]
+    return prefix + options(model, mapping)
+
+
+def compile_model(ctx: Context):
+    """Execute the selected compiler or validate a supplied model.
+
+    :param ctx: Invocation.
+    """
+    model = ctx.cfg["model"]
+    build = ctx.cfg["build"]
+    mode = model["mode"]
+    artifact = build.get("model_path") or model.get("source_model", "")
+    linux_only = mode in ("export_model", "hand_pose_pt2e", "asr_zh", "qrcode_qoperator")
+    if ctx.windows and (model.get("linux_only") or linux_only):
+        linux_plan(ctx)
+        return
+    if mode == "default_resource":
+        ctx.require(ctx.root / artifact, f"Run mlek.py setup {ctx.cfg['meta']['name']}")
+        if build.get("from_contract"):
+            publish(ctx, ctx.root / artifact)
+        return
+    if mode == "external":
+        publish(ctx, ctx.root / (model.get("source_model") or artifact))
+        return
+    args = adapter(model)
+    if ctx.args.jobs and mode in ("export_model", "hand_pose_pt2e"):
+        args.extend(["--threads", ctx.args.jobs])
+    if mode == "fastcache" and model.get("memory_mode") == "Dedicated_Sram":
+        args.extend(["--cache-kib", build["cache_size_kib"]])
+    if mode != "export_model" and not ctx.dry:
+        write_json(contract_path(ctx), {"status": "started"})
+    ctx.run([ctx.python(), *args, *model.get("extra_args", [])],
+            {"PYTHONPATH": str(ctx.root / ("scripts/py" if mode == "pico_face" else "scripts"))})
+    if mode == "export_model":
+        path = contract_path(ctx)
+        ctx.require(path, "Inspect the exporter's output directory")
+        if not ctx.dry:
+            load_contract(path, model, build)
+        return
+    publish(ctx, planned_artifact(ctx))
+
+
+def linux_plan(ctx: Context):
+    """Describe the Windows handoff with the fully resolved WSL compiler command.
+
+    :param ctx: Invocation.
+    """
+    name, variant = ctx.cfg["meta"]["name"], ctx.cfg["variant"]
+    retry = ["python3", "mlek.py", "compile", name, "--variant", variant, "--platform", "wsl"]
+    if ctx.args.jobs:
+        retry.extend(["--jobs", str(ctx.args.jobs)])
+    for setting in ctx.args.settings:
+        retry.extend(["--set", setting])
+    message = "Run on Linux/WSL: " + shlex.join(retry)
+    if not ctx.dry:
+        raise ValueError(message)
+    print(message)
+    compile_model(Context(ctx.root, resolve(ctx.root, name, "wsl", variant, ctx.args.settings),
+                          ctx.args))

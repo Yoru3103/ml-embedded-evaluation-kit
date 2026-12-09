@@ -1,0 +1,136 @@
+# SPDX-FileCopyrightText: Copyright 2026 Arm Limited and/or its affiliates
+# <open-source-office@arm.com>
+# SPDX-License-Identifier: Apache-2.0
+
+[meta]
+name = "tinystories"
+use_case_dir = "tinystories"
+description = "TinyStories 42M autoregressive language model"
+category = "llm"
+default_variant = "test_fvp"
+
+[setup]
+environment = "executorch"
+use_default_resources = false
+default_resource_use_case = ""
+additional_npu_configs = []
+extra_requirements = []
+onnx2tf_venv = false
+
+[model]
+mode = "external"
+source_model = "resources_downloaded/tinystories42m/npu_int16_kv_ctx128_1200/tinystories42m_u85_1024_ctx128_int16_kv_1200.pte"
+output_dir = ""
+contract_file = ""
+format = "pte"
+memory_mode = "Dedicated_Sram"
+accelerator_config = "ethos-u85-1024"
+system_config = "Ethos_U85_SYS_DRAM_Mid_1024"
+vela_config = "scripts/vela/default_vela.ini"
+arena_cache_size = 1258304
+extra_args = []
+linux_only = false
+
+[build]
+framework = "executorch"
+target_platform = "mps4"
+target_subsystem = "sse-320"
+deployment = "fvp"
+build_type = "Debug"
+toolchain = "gnu"
+npu_enabled = true
+npu_id = "U85"
+npu_config_id = "Z1024"
+memory_mode = "Dedicated_Sram"
+cache_size_kib = 1228.8125
+timing_adapter_enabled = false
+ta_config_file = ""
+pmu_group = ""
+activation_buf_sz = "0x00700000"
+use_single_input = true
+interactive_mode = false
+cpu_profile_enabled = true
+display_enabled = false
+semihosting_enabled = false
+vsi_enabled = false
+model_path = ""
+input_path = ""
+labels_path = ""
+build_dir = ""
+from_contract = true
+
+[build.windows]
+toolchain = "atfe"
+
+[build.cmake_options]
+ML_FWK_TMP_MEM_BASE = "0x73DC0000"
+ML_FWK_TMP_MEM_SIZE = "0x00240000"
+UART0_BASE = "0x58203000"
+UART0_BAUDRATE = 115200
+tinystories_CONTEXT = 128
+tinystories_MODE = "TEST"
+tinystories_CACHE_CLAMP_OPTIMIZED = true
+tinystories_CACHE_CLAMP_SPECIALIZED = true
+
+[run]
+mode = "static"
+fast = true
+headless = false
+timeout_seconds = 0
+vsi_resize_mode = "crop"
+vsi_capture_on_space = false
+button_capture = false
+uart_port = 5000
+audio_source = "mic"
+extra_fvp_args = []
+
+[package]
+enabled = true
+board_config = "MB/HBI0376B/FI101"
+bundle_host_scripts = []
+output_dir = ""
+
+[send]
+mode = "none"
+protocol_demo = ""
+baud_rate = 115200
+
+[variants.test_fvp]
+description = "Fixed-prompt regression on FVP"
+
+[variants.demo_fvp]
+description = "Interactive UART text generation"
+
+[variants.demo_fvp.build.cmake_options]
+tinystories_MODE = "DEMO"
+
+[variants.demo_fvp.run]
+mode = "uart"
+
+[variants.demo_fvp_floor1e3]
+description = "64-token context with ReLU floor 1e-3"
+
+[variants.demo_fvp_floor1e3.model]
+source_model = "resources_downloaded/tinystories42m/npu_relu1e3_ctx64/tinystories42m_u85_1024_ctx64_relu1e3_terminal.pte"
+
+[variants.demo_fvp_floor1e3.build.cmake_options]
+tinystories_MODE = "DEMO"
+tinystories_CONTEXT = 64
+tinystories_CACHE_CLAMP_OPTIMIZED = false
+tinystories_CACHE_CLAMP_SPECIALIZED = false
+
+[variants.demo_fvp_floor1e3.run]
+mode = "uart"
+
+[variants.demo_fpga]
+description = "Interactive text generation on the FPGA UART"
+
+[variants.demo_fpga.build]
+deployment = "fpga"
+
+[variants.demo_fpga.build.cmake_options]
+tinystories_MODE = "DEMO"
+UART0_BASE = "0x59303000"
+
+[variants.demo_fpga.run]
+mode = "uart"

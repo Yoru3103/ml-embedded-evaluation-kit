@@ -1,0 +1,179 @@
+# SPDX-FileCopyrightText: Copyright 2026 Arm Limited and/or its affiliates
+# <open-source-office@arm.com>
+# SPDX-License-Identifier: Apache-2.0
+
+[meta]
+name = "img_class"
+use_case_dir = "img_class"
+description = "MobileNet V2 image classification"
+category = "upstream"
+default_variant = "tflm_fvp"
+
+[setup]
+environment = "tflm"
+use_default_resources = true
+default_resource_use_case = ""
+additional_npu_configs = ["ethos-u85-1024:Dedicated_Sram"]
+extra_requirements = []
+onnx2tf_venv = false
+
+[model]
+mode = "default_resource"
+source_model = "resources_downloaded/img_class/mobilenet_v2_1.0_224_INT8_vela_Z1024_Dedicated_Sram.tflite"
+output_dir = ""
+contract_file = ""
+format = "tflm"
+memory_mode = "Dedicated_Sram"
+accelerator_config = "ethos-u85-1024"
+system_config = "Ethos_U85_SYS_DRAM_Mid_1024"
+vela_config = "scripts/vela/default_vela.ini"
+arena_cache_size = 393216
+extra_args = []
+linux_only = false
+
+[model.windows]
+source_model = "resources_downloaded/windows/img_class/mobilenet_v2_1.0_224_INT8_vela_Z1024_Dedicated_Sram.tflite"
+
+[build]
+framework = "tflm"
+target_platform = "mps4"
+target_subsystem = "sse-320"
+deployment = "fvp"
+build_type = "Release"
+toolchain = "gnu"
+npu_enabled = true
+npu_id = "U85"
+npu_config_id = "Z1024"
+memory_mode = "Dedicated_Sram"
+cache_size_kib = 384
+timing_adapter_enabled = true
+ta_config_file = "scripts/cmake/timing_adapter/ta_config_u85_sys_dram_mid.cmake"
+pmu_group = ""
+activation_buf_sz = "0x00200000"
+use_single_input = true
+interactive_mode = false
+cpu_profile_enabled = true
+display_enabled = true
+semihosting_enabled = false
+vsi_enabled = false
+model_path = ""
+input_path = "resources/img_class/samples/cat.bmp"
+labels_path = ""
+build_dir = ""
+from_contract = false
+image_size = 224
+
+[build.windows]
+toolchain = "atfe"
+
+[build.cmake_options]
+BUILD_FVP_TESTS = false
+img_class_BUTTON_CAPTURE = false
+img_class_SEMIHOST_INPUT = false
+
+[run]
+mode = "static"
+fast = false
+headless = false
+timeout_seconds = 0
+vsi_resize_mode = "crop"
+vsi_capture_on_space = false
+button_capture = false
+uart_port = 5000
+audio_source = "mic"
+extra_fvp_args = []
+
+[package]
+enabled = true
+board_config = "MB/HBI0376B/FI101"
+bundle_host_scripts = []
+output_dir = ""
+
+[send]
+mode = "none"
+protocol_demo = ""
+baud_rate = 115200
+
+[variants.tflm_fvp]
+description = "TFLM on Corstone-320 FVP"
+
+[variants.tflm_fpga]
+description = "TFLM on MPS4 FPGA"
+
+[variants.tflm_fpga.build]
+deployment = "fpga"
+
+[variants.et_fvp]
+description = "Prebuilt ExecuTorch U85-256 MobileNet"
+
+[variants.et_fvp.model]
+source_model = "resources_downloaded/img_class/mv2_arm_delegate_ethos-u85-256_Dedicated_Sram.pte"
+format = "pte"
+accelerator_config = "ethos-u85-256"
+
+[variants.et_fvp.model.windows]
+source_model = "resources_downloaded/windows-executorch/img_class/mv2_arm_delegate_ethos-u85-256_Dedicated_Sram.pte"
+
+[variants.et_fvp.setup]
+environment = "executorch"
+additional_npu_configs = ["ethos-u85-256:Dedicated_Sram"]
+
+[variants.et_fvp.build]
+framework = "executorch"
+npu_config_id = "Z256"
+
+[variants.vsi_camera]
+description = "VSI camera with KEY0 capture"
+
+[variants.vsi_camera.setup]
+extra_requirements = ["scripts/windows/requirements-qrcode-camera.txt"]
+
+[variants.vsi_camera.build]
+vsi_enabled = true
+timing_adapter_enabled = true
+
+[variants.vsi_camera.build.cmake_options]
+img_class_BUTTON_CAPTURE = true
+
+[variants.vsi_camera.run]
+mode = "vsi_video"
+button_capture = true
+fast = false
+
+[variants.vsi_camera_fast]
+description = "VSI camera with timing adapter disabled"
+
+[variants.vsi_camera_fast.setup]
+extra_requirements = ["scripts/windows/requirements-qrcode-camera.txt"]
+
+[variants.vsi_camera_fast.build]
+vsi_enabled = true
+timing_adapter_enabled = false
+
+[variants.vsi_camera_fast.build.cmake_options]
+img_class_BUTTON_CAPTURE = false
+
+[variants.vsi_camera_fast.run]
+mode = "vsi_video"
+button_capture = false
+fast = true
+
+[variants.semihost_camera]
+description = "Resident image classifier with camera or file input"
+
+[variants.semihost_camera.setup]
+extra_requirements = ["scripts/windows/requirements-qrcode-camera.txt"]
+
+[variants.semihost_camera.build]
+semihosting_enabled = true
+
+[variants.semihost_camera.build.cmake_options]
+img_class_SEMIHOST_INPUT = true
+
+[variants.semihost_camera.run]
+mode = "semihost"
+camera = true
+
+[variants.semihost_camera.send]
+mode = "semihost_qrcode"
+protocol_demo = "img-class"

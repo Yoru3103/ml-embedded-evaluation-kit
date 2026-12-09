@@ -47,3 +47,6 @@ venv
 /scripts/export_qrcode_pte_payload.py
 /scripts/validate_qrcode_pte_run.py
 /scripts/tests/test_qrcode_pte_validation.py
+
+/configs/machine.local.toml
+/configs/usecases/*.local.toml

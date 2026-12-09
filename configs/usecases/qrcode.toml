@@ -1,0 +1,266 @@
+# SPDX-FileCopyrightText: Copyright 2026 Arm Limited and/or its affiliates
+# <open-source-office@arm.com>
+# SPDX-License-Identifier: Apache-2.0
+
+[meta]
+name = "qrcode"
+use_case_dir = "qrcode"
+description = "Grayscale QR-code oriented object detector"
+category = "vision"
+default_variant = "pte_fvp_dedicated"
+
+[setup]
+environment = "executorch"
+use_default_resources = false
+default_resource_use_case = ""
+additional_npu_configs = []
+extra_requirements = []
+onnx2tf_venv = false
+
+[setup.linux]
+extra_packages = ["ultralytics", "onnx"]
+
+[model]
+mode = "export_model"
+source_model = "resources_downloaded/yolo_QRcode/best-bifpn.pt"
+output_dir = ""
+contract_file = ""
+format = "pte"
+memory_mode = "Dedicated_Sram"
+accelerator_config = "ethos-u85-1024"
+system_config = "Ethos_U85_SYS_DRAM_Mid_1024"
+vela_config = "scripts/vela/default_vela.ini"
+arena_cache_size = 393216
+extra_args = [
+    "--per-channel",
+    "--max-score-error",
+    "0.9",
+    "--min-box-iou",
+    "0.1",
+    "--extra-flag=--optimise=Performance",
+    "--extra-flag=--cop-format=COP1",
+]
+linux_only = false
+preprocessing = "mlek-crop"
+output_type = "int8"
+image_size = 256
+calibration_dir = "resources_downloaded/qrcode/calibration_merged/images/calibration"
+validation_dir = "resources_downloaded/qrcode/calibration_merged/images/validation"
+
+[build]
+framework = "executorch"
+target_platform = "mps4"
+target_subsystem = "sse-320"
+deployment = "fvp"
+build_type = "Release"
+toolchain = "gnu"
+npu_enabled = true
+npu_id = "U85"
+npu_config_id = "Z1024"
+memory_mode = "Dedicated_Sram"
+cache_size_kib = 384
+timing_adapter_enabled = true
+ta_config_file = "scripts/cmake/timing_adapter/ta_config_u85_sys_dram_mid.cmake"
+pmu_group = ""
+activation_buf_sz = "0x00400000"
+use_single_input = true
+interactive_mode = false
+cpu_profile_enabled = true
+display_enabled = true
+semihosting_enabled = false
+vsi_enabled = false
+model_path = ""
+input_path = "resources/qrcode/smaples"
+labels_path = "resources/qrcode/labels.txt"
+build_dir = ""
+from_contract = true
+image_width = 256
+image_height = 256
+resize_mode = "crop"
+
+[build.windows]
+toolchain = "atfe"
+
+[build.cmake_options]
+qrcode_INPUT_MODE = "STATIC"
+
+[run]
+mode = "static"
+fast = false
+headless = false
+timeout_seconds = 0
+vsi_resize_mode = "crop"
+vsi_capture_on_space = false
+button_capture = false
+uart_port = 5000
+audio_source = "mic"
+extra_fvp_args = []
+
+[package]
+enabled = true
+board_config = "MB/HBI0376B/FI101"
+bundle_host_scripts = []
+output_dir = ""
+
+[send]
+mode = "none"
+protocol_demo = ""
+baud_rate = 115200
+
+[variants.pte_fvp_dedicated]
+description = "Dedicated SRAM ExecuTorch firmware"
+
+[variants.pte_fpga_dedicated]
+description = "FPGA dedicated SRAM ExecuTorch firmware"
+
+[variants.pte_fpga_dedicated.build]
+deployment = "fpga"
+
+[variants.pte_fvp_shared]
+description = "Shared SRAM with method memory in DDR"
+
+[variants.pte_fvp_shared.model]
+memory_mode = "Shared_Sram"
+
+[variants.pte_fvp_shared.build]
+memory_mode = "Shared_Sram"
+cache_size_kib = 0
+
+[variants.pte_fvp_shared.build.cmake_options]
+qrcode_ET_METHOD_MEMORY_IN_DDR = true
+ML_FWK_TMP_MEM_BASE = "0x31000000"
+ML_FWK_TMP_MEM_SIZE = "0x00400000"
+HDLCD_FRAME_BUFFER_BASE_ADDRESS = "0x96000000"
+
+[variants.pte_fvp_dequant]
+description = "PTE with float32 output boundaries"
+
+[variants.pte_fvp_dequant.model]
+output_type = "float32"
+
+[variants.tflm_fvp_dedicated]
+description = "Compile the quantized TFLite model with native Vela"
+
+[variants.tflm_fvp_dedicated.setup]
+environment = "tflm"
+
+[variants.tflm_fvp_dedicated.setup.linux]
+extra_packages = []
+
+[variants.tflm_fvp_dedicated.model]
+mode = "vela"
+format = "tflm"
+source_model = "resources_downloaded/qrcode/tflite/best_int8.tflite"
+extra_args = ["--optimise=Performance", "--cop-format=COP1"]
+
+[variants.tflm_fvp_dedicated.build]
+framework = "tflm"
+
+[variants.tflm_fpga_dedicated]
+description = "Vela-compiled TFLite on MPS4"
+
+[variants.tflm_fpga_dedicated.setup]
+environment = "tflm"
+
+[variants.tflm_fpga_dedicated.setup.linux]
+extra_packages = []
+
+[variants.tflm_fpga_dedicated.model]
+mode = "vela"
+format = "tflm"
+source_model = "resources_downloaded/qrcode/tflite/best_int8.tflite"
+extra_args = ["--optimise=Performance", "--cop-format=COP1"]
+
+[variants.tflm_fpga_dedicated.build]
+framework = "tflm"
+deployment = "fpga"
+
+[variants.tflm_fvp_dequant]
+description = "Validated TFLite matrix artifact with terminal dequantization"
+
+[variants.tflm_fvp_dequant.setup]
+environment = "tflm"
+
+[variants.tflm_fvp_dequant.setup.linux]
+extra_packages = []
+
+[variants.tflm_fvp_dequant.model]
+mode = "external"
+format = "tflm"
+output_type = "float32"
+source_model = "build-qrcode-tflite-dequant-matrix/models/384/best_int8_float_outputs_vela.tflite"
+extra_args = []
+
+[variants.tflm_fvp_dequant.build]
+framework = "tflm"
+
+[variants.semihost_fvp]
+description = "Resident QR image-file demo"
+
+[variants.semihost_fvp.setup]
+extra_requirements = ["scripts/windows/requirements-qrcode-camera.txt"]
+
+[variants.semihost_fvp.model]
+preprocessing = "letterbox"
+
+[variants.semihost_fvp.build]
+resize_mode = "letterbox"
+semihosting_enabled = true
+
+[variants.semihost_fvp.build.cmake_options]
+qrcode_INPUT_MODE = "SEMIHOST"
+
+[variants.semihost_fvp.run]
+mode = "semihost"
+
+[variants.semihost_fvp.send]
+mode = "semihost_qrcode"
+protocol_demo = "qrcode"
+
+[variants.uart_fpga]
+description = "Upload image requests over the FPGA UART"
+
+[variants.uart_fpga.model]
+preprocessing = "letterbox"
+
+[variants.uart_fpga.build]
+resize_mode = "letterbox"
+deployment = "fpga"
+
+[variants.uart_fpga.build.cmake_options]
+qrcode_INPUT_MODE = "UART"
+
+[variants.uart_fpga.run]
+mode = "uart"
+
+[variants.uart_fpga.send]
+mode = "uart_file"
+protocol_demo = "qrcode"
+
+[variants.uart_fpga.package]
+bundle_host_scripts = [
+    "scripts/windows/send-fpga-demo-file.ps1",
+    "scripts/windows/asr-uart-tools.ps1",
+    "scripts/py/prepare_qrcode_demo.py",
+]
+
+[variants.qoperator_fvp]
+description = "Translate the board-calibrated QOperator ONNX model"
+
+[variants.qoperator_fvp.setup]
+environment = "tflm"
+
+[variants.qoperator_fvp.setup.linux]
+extra_packages = ["onnx", "onnxruntime", "ai-edge-litert", "flatbuffers"]
+
+[variants.qoperator_fvp.model]
+mode = "qrcode_qoperator"
+format = "tflm"
+source_model = "resources_downloaded/yolo_QRcode/best_bifpn_gray_qop_int8_boardcal_20260819.onnx"
+extra_args = []
+notes = "The exporter reads seven */input.bmp fixtures from yolo_QRcode/compare_result."
+output_dir = "build/models/qrcode/qoperator_fvp"
+
+[variants.qoperator_fvp.build]
+framework = "tflm"
+model_path = "build/models/qrcode/qoperator_fvp/tflm_Dedicated_Sram/best_int8_vela.tflite"

@@ -46,6 +46,7 @@ def parse_args(argv: Optional[list[str]] = None) -> argparse.Namespace:
     parser.add_argument("--level-meter", action="store_true",
                         help="print microphone RMS once a second")
     parser.add_argument("--port", type=int, default=6010)
+    parser.add_argument("--loop", action="store_true", help="repeat the selected WAV")
     parser.add_argument("--realtime", action="store_true", help="pace WAV reads at source rate")
     parser.add_argument("--queue-ms", type=int, default=1000,
                         help="bounded audio queue; >=20 ms, rounded down to 20 ms blocks")
@@ -54,6 +55,8 @@ def parse_args(argv: Optional[list[str]] = None) -> argparse.Namespace:
     if options.auto_utterances and (not options.microphone or options.record_utterance
                                     or options.vad_dbfs is not None):
         parser.error("--auto-utterances requires raw microphone without button recording")
+    if options.loop and not options.wav:
+        parser.error("--loop requires --wav")
     if options.record_utterance and not options.microphone:
         parser.error("--record-utterance requires --microphone")
     if options.vad_dbfs is not None and (

@@ -1,0 +1,27 @@
+# SPDX-FileCopyrightText: Copyright 2026 Arm Limited and/or its affiliates
+# <open-source-office@arm.com>
+# SPDX-License-Identifier: Apache-2.0
+
+# Copy to configs/machine.local.toml. Paths may use forward slashes on Windows.
+# Values in [machine.windows], [machine.linux] and [machine.wsl] override shared settings.
+# WSL inherits [machine.linux]. Leave tool paths empty to use environment/PATH discovery.
+[machine]
+default_jobs = 4
+ac6_bin = ""
+atfe_bin = ""
+gnu_bin = ""
+fvp_path = ""
+# Directory holding _socket.pyd, _multiprocessing.pyd and select.pyd for Windows FVP.
+fvp_python_extensions = ""
+# Empty uses VSI_VIDEO_HOST or the WSL default gateway. Use 127.0.0.1 in mirrored mode.
+vsi_host = ""
+vsi_port = 6000
+camera_index = 0
+
+# [machine.windows]
+# atfe_bin = "C:/Program Files/Arm/Development Studio 2026.0-1/sw/atfe-pro22.1.0/bin"
+# fvp_python_extensions = "C:/Users/me/AppData/Local/Programs/Python/Python39/DLLs"
+# [machine.linux]
+# gnu_bin = "/opt/arm-gnu-toolchain/bin"
+# [machine.wsl]
+# vsi_host = "172.20.0.1"

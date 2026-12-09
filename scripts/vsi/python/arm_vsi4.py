@@ -14,6 +14,7 @@
 #More details.
 
 import logging
+import os
 import vsi_video
 
 logger = logging.getLogger(__name__)
@@ -33,7 +34,7 @@ logger.info("Verbosity level is set to " + level[verbosity])
 
 # Video Server configuration
 server_address = ('127.0.0.1', 6000)
-server_authkey = 'vsi_video'
+server_authkey = os.environ.get("VSI_VIDEO_AUTHKEY", "vsi_video")
 
 
 # IRQ registers

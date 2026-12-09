@@ -1,0 +1,167 @@
+# SPDX-FileCopyrightText: Copyright 2026 Arm Limited and/or its affiliates
+# <open-source-office@arm.com>
+# SPDX-License-Identifier: Apache-2.0
+
+[meta]
+name = "asr_zh"
+use_case_dir = "asr_zh"
+description = "Streaming Zipformer CTC speech recognition"
+category = "audio"
+default_variant = "zh_fvp_dedicated"
+
+[setup]
+environment = "executorch"
+use_default_resources = false
+default_resource_use_case = ""
+additional_npu_configs = []
+extra_requirements = []
+onnx2tf_venv = false
+
+[model]
+mode = "external"
+source_model = "resources_downloaded/asr_zh/dedicated-768k/zipformer_small_ctc_zh_u85_1024_dedicated_768k.pte"
+output_dir = ""
+contract_file = ""
+format = "pte"
+memory_mode = "Dedicated_Sram"
+accelerator_config = "ethos-u85-1024"
+system_config = "Ethos_U85_SYS_DRAM_Mid_1024"
+vela_config = "scripts/vela/default_vela.ini"
+arena_cache_size = 786432
+extra_args = []
+linux_only = false
+
+[build]
+framework = "executorch"
+target_platform = "mps4"
+target_subsystem = "sse-320"
+deployment = "fvp"
+build_type = "Release"
+toolchain = "gnu"
+npu_enabled = true
+npu_id = "U85"
+npu_config_id = "Z1024"
+memory_mode = "Dedicated_Sram"
+cache_size_kib = 768
+timing_adapter_enabled = false
+ta_config_file = ""
+pmu_group = ""
+activation_buf_sz = "0x00800000"
+use_single_input = true
+interactive_mode = false
+cpu_profile_enabled = true
+display_enabled = false
+semihosting_enabled = false
+vsi_enabled = false
+model_path = ""
+input_path = "resources/asr_zh/samples/demo.wav"
+labels_path = ""
+build_dir = ""
+from_contract = true
+
+[build.windows]
+toolchain = "atfe"
+
+[build.cmake_options]
+ML_FWK_TMP_MEM_BASE = "0x72000000"
+ML_FWK_TMP_MEM_SIZE = "0x00180000"
+asr_zh_INPUT_MODE = "STATIC"
+asr_zh_TIMING_OUTPUT = "DETAILED"
+
+[run]
+mode = "static"
+fast = true
+headless = false
+timeout_seconds = 0
+vsi_resize_mode = "crop"
+vsi_capture_on_space = false
+button_capture = false
+uart_port = 5000
+audio_source = "mic"
+extra_fvp_args = []
+
+[package]
+enabled = true
+board_config = "MB/HBI0376B/FI101"
+bundle_host_scripts = []
+output_dir = ""
+
+[send]
+mode = "none"
+protocol_demo = ""
+baud_rate = 115200
+
+[variants.zh_fvp_dedicated]
+description = "Chinese 768 KiB dedicated SRAM model"
+
+[variants.zh_fpga_dedicated]
+description = "Chinese 768 KiB model on FPGA"
+
+[variants.zh_fpga_dedicated.build]
+deployment = "fpga"
+
+[variants.zh_int8_state_shared]
+description = "Shared SRAM with INT8 recurrent state"
+
+[variants.zh_int8_state_shared.model]
+source_model = "resources_downloaded/asr_zh/int8-state-shared/zipformer_small_ctc_zh_u85_1024_shared_int8_state.pte"
+memory_mode = "Shared_Sram"
+arena_cache_size = 0
+
+[variants.zh_int8_state_shared.build]
+memory_mode = "Shared_Sram"
+cache_size_kib = 0
+
+[variants.zh_int8_state_shared.build.cmake_options]
+asr_zh_INT8_STATE = true
+ML_FWK_TMP_MEM_BASE = "0x31100000"
+ML_FWK_TMP_MEM_SIZE = "0x00300000"
+
+[variants.bilingual_fvp_dedicated]
+description = "Chinese/English bilingual checkpoint"
+
+[variants.bilingual_fvp_dedicated.model]
+source_model = "resources_downloaded/asr_zh/bilingual-a16w8-int16state-1024k/zipformer_small_ctc_zh_en_u85_1024_a16w8_int16state.pte"
+arena_cache_size = 1048576
+
+[variants.bilingual_fvp_dedicated.build]
+cache_size_kib = 1024
+
+[variants.bilingual_fvp_dedicated.build.cmake_options]
+asr_zh_BILINGUAL = true
+
+[variants.vsi_audio]
+description = "Live microphone or WAV over VSI0"
+
+[variants.vsi_audio.setup]
+extra_packages = ["sounddevice"]
+
+[variants.vsi_audio.build]
+display_enabled = true
+vsi_enabled = true
+
+[variants.vsi_audio.build.cmake_options]
+asr_zh_INPUT_MODE = "VSI"
+asr_zh_VALIDATE = false
+
+[variants.vsi_audio.run]
+mode = "vsi_audio"
+vsi_port = 6010
+
+[variants.uart_fpga]
+description = "Chinese ASR file upload over UART"
+
+[variants.uart_fpga.build]
+deployment = "fpga"
+display_enabled = true
+
+[variants.uart_fpga.build.cmake_options]
+asr_zh_INPUT_MODE = "UART"
+asr_zh_VALIDATE = false
+
+[variants.uart_fpga.run]
+mode = "uart"
+
+[variants.uart_fpga.send]
+mode = "uart_file"
+protocol_demo = "asr_zh"
