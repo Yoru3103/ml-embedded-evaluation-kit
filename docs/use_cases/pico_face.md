@@ -1,5 +1,88 @@
 # Pico-face on MLEK
 
+## 统一 CLI 使用指南
+
+从仓库根目录执行命令。环境与工具路径见 [统一 CLI 手册](../sections/unified_cli.md)，预设来自 [`pico_face.toml`](../../configs/usecases/pico_face.toml)。
+
+### 预设与功能
+
+| 预设 | 框架 | 内存模式 | 目标 | 输入或功能 | 模型来源 |
+| --- | --- | --- | --- | --- | --- |
+| `fvp_dedicated`（默认） | ExecuTorch | Dedicated 384 KiB | FVP | 四步生成，保存 RGB | 自备检查点 → 导出 PTE |
+| `fvp_shared` | ExecuTorch | Shared | FVP | 四步生成，保存 RGB | 自备检查点 → 导出 PTE |
+| `fvp_preview_8step` | ExecuTorch | Dedicated 384 KiB | FVP | 八步生成，开启预览 | 自备检查点 → 导出 PTE |
+| `fpga_uart_image` | ExecuTorch | Dedicated 384 KiB | MPS4 FPGA | 板卡生成，通过 UART 取图 | 自备检查点 → 导出 PTE |
+
+### 首次构建和运行
+
+先准备配套 Pico-face 模型检查点。默认目录见 `show` 的 `model.source_model`，可用本地配置指向自己的目录。`all` 会从检查点导出模型并编译固件。
+
+```sh
+python mlek.py all pico_face --variant fvp_dedicated --run
+```
+
+默认四步 FVP 路径会打印 `Simulator output` 和 `Image`，并检查 128 × 128 RGB 文件。需要八步预览时，选择 `fvp_preview_8step`。板卡加载固件并生成图像后，在 Windows 执行取图命令。
+
+```sh
+python mlek.py all pico_face --variant fpga_uart_image --package
+python mlek.py send pico_face output.png --variant fpga_uart_image --port COM5
+```
+
+将 `COM5` 换成实际串口。
+
+### 已有模型和构建环境
+
+保留该预设生成的 PTE、模型契约和配套文件。只改固件设置时，直接构建并运行。
+
+```sh
+python mlek.py build pico_face --variant fvp_dedicated
+python mlek.py run pico_face --variant fvp_dedicated
+```
+
+切换到 Shared 预设后，使用该预设对应的 Shared 模型产物。
+
+### 用例参数
+
+默认值以 `fvp_dedicated` 预设为例，其他预设和本机覆盖可用 `show` 查看。
+公共 CLI 选项见 [总入口参数表](../../README.md#命令行参数)。表中配置键可用 `--set` 临时覆盖，
+也可按下节写入该用例的 `.local.toml`。
+
+| 参数 | 默认值或来源 | 生效阶段 | 可选值与用途 |
+| --- | --- | --- | --- |
+| `model.source_model`、`model.extra_args` | 相邻工程的 `CMSIS-Executorch/model/pico_faces`，附带 `--variant m3_long_cfg` | 模型编译 | 指定检查点根目录和导出模型配置。 |
+| `build.cmake_options.pico_face_SEED`、`build.cmake_options.pico_face_CLASS_ID` | `3`、`1` | 构建 | 固定随机种子，类别取 `0` 至 `3`，`4` 为无条件生成。 |
+| `build.cmake_options.pico_face_STEPS`、`build.cmake_options.pico_face_GUIDANCE` | `4` 步、`4.0` | 构建 | Euler 步数可选 `1`、`2`、`4`、`8`。guidance 控制类别条件的引导强度。 |
+| `build.cmake_options.pico_face_SAVE_IMAGE`、`build.cmake_options.pico_face_PREVIEW` | FVP 保存 RGB 默认开启，`fvp_preview_8step` 另开启预览 | 构建、运行 | 八步预览需要 Semihost 输出，选相应预设会一并配置。 |
+| `--headless`、`--timeout` | 默认保存 RGB 的 FVP 预设为无头，预览默认超时 `180` 秒 | 运行 | 控制是否显示预览及运行超时。 |
+| `target`、`--port` | 接收文件名必填，板卡使用实际 COM 端口 | 发送 | `fpga_uart_image` 用 `send` 将板卡生成图像保存到 PC，输入的路径是输出文件名。 |
+
+模型契约和配套文件已准备好时，只改采样设置即可重新构建。
+
+```sh
+python mlek.py build pico_face --variant fvp_dedicated --set build.cmake_options.pico_face_SEED=7 build.cmake_options.pico_face_CLASS_ID=2
+```
+
+### 本地配置
+
+新建 `configs/usecases/pico_face.local.toml`，粘贴需要覆盖的项。Git 会忽略这个文件，修改只对下方指定的预设生效。
+
+```toml
+[variants.fvp_dedicated.build.cmake_options]
+pico_face_SEED = 3
+pico_face_CLASS_ID = 1
+pico_face_STEPS = 4
+```
+
+可修改种子、类别和采样步数后重新构建。更换检查点时，在 `[variants.fvp_dedicated.model]` 设置 `source_model` 并重新导出。
+
+```sh
+python mlek.py show pico_face --variant fvp_dedicated
+```
+
+`show` 可核对合并后的配置。路径从仓库根目录解析，也可以填写本机绝对路径。
+
+> 下文保留模型与应用说明，以及手工构建或旧脚本的参考步骤。
+
 Pico-face generates a 128 x 128 RGB face with a latent rectified-flow transformer
 and a convolutional VAE decoder. This integration supports **Corstone-320,
 Ethos-U85 Z1024, Dedicated_Sram with 384 KiB fast cache, and Shared_Sram**, using

@@ -1,5 +1,72 @@
 # Object Detection Code Sample
 
+## 统一 CLI 使用指南
+
+从仓库根目录执行命令。环境与工具路径见 [统一 CLI 手册](../sections/unified_cli.md)，预设来自 [`object_detection.toml`](../../configs/usecases/object_detection.toml)。
+
+### 预设与功能
+
+| 预设 | 框架 | 内存模式 | 目标 | 输入或功能 | 模型来源 |
+| --- | --- | --- | --- | --- | --- |
+| `tflm_fvp_dedicated`（默认） | TFLM | Dedicated 256 KiB | FVP | YOLO-Fastest 人脸检测 | 默认资源 TFLite |
+| `tflm_fpga_dedicated` | TFLM | Dedicated 256 KiB | MPS4 FPGA | YOLO-Fastest 人脸检测 | 默认资源 TFLite |
+| `tflm_fpga_shared` | TFLM | Shared | MPS4 FPGA | YOLO-Fastest 人脸检测 | 默认资源 TFLite |
+
+### 首次构建和运行
+
+`setup` 会准备此用例的默认模型和依赖。以下命令使用仓库自带样本。
+
+```sh
+python mlek.py all object_detection --variant tflm_fvp_dedicated --run
+```
+
+FVP 运行后检查人脸检测框和置信度。 FPGA 使用表中对应预设，将 `--run` 改为 `--package`。
+
+### 已有模型和构建环境
+
+模型和构建环境已经准备好时，用同一预设直接构建并运行。
+
+```sh
+python mlek.py build object_detection --variant tflm_fvp_dedicated
+python mlek.py run object_detection --variant tflm_fvp_dedicated
+```
+
+### 用例参数
+
+默认值以 `tflm_fvp_dedicated` 预设为例，其他预设和本机覆盖可用 `show` 查看。
+公共 CLI 选项见 [总入口参数表](../../README.md#命令行参数)。表中配置键可用 `--set` 临时覆盖，
+也可按下节写入该用例的 `.local.toml`。
+
+| 参数 | 默认值或来源 | 生效阶段 | 可选值与用途 |
+| --- | --- | --- | --- |
+| `build.input_path` | `resources/object_detection/samples/couple.bmp` | 构建 | 测试图片路径或目录。单独换图只需改这一项。 |
+| `build.image_size` | `192` 像素 | 构建 | 方形模型的输入边长，须与模型输入形状一致。 |
+| `build.model_path` | 默认 YOLO-Fastest TFLite，路径见 `model.source_model` | 构建 | 替换采用当前人脸检测输出接口的模型。内存模式跟随预设。 |
+| `build.use_single_input` | `true` | 构建 | 目录输入时选择单样本或多样本。 |
+
+```sh
+python mlek.py build object_detection --variant tflm_fvp_dedicated --set build.input_path=resources/object_detection/samples/man_and_baby.bmp
+```
+
+### 本地配置
+
+新建 `configs/usecases/object_detection.local.toml`，粘贴需要覆盖的项。Git 会忽略这个文件，修改只对下方指定的预设生效。
+
+```toml
+[variants.tflm_fvp_dedicated.build]
+input_path = "resources/object_detection/samples/man_and_baby.bmp"
+```
+
+在同一节可设置 `model_path` 和 `image_size`。`image_size` 表示模型输入边长，默认模型为 192 × 192。替换测试图只需改 `input_path`。
+
+```sh
+python mlek.py show object_detection --variant tflm_fvp_dedicated
+```
+
+`show` 可核对合并后的配置。路径从仓库根目录解析，也可以填写本机绝对路径。
+
+> 下文保留模型与应用说明，以及手工构建或旧脚本的参考步骤。
+
 - [Object Detection Code Sample](./object_detection.md#object-detection-code-sample)
   - [Introduction](./object_detection.md#introduction)
     - [Prerequisites](./object_detection.md#prerequisites)

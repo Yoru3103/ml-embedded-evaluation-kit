@@ -8,12 +8,14 @@ SPDX-License-Identifier: Apache-2.0
 `mlek.py` 将资源准备、模型编译、固件构建、运行和 FPGA 打包串成同一套命令。一个业务用例
 可以包含多个 variant，分别指定框架、目标、片上内存和输入方式。
 
+命令行选项、适用子命令和默认值见 [总入口参数表](../../README.md#命令行参数)。
+
 ## 快速上手（3 步跑通）
 
 1. 拉取代码和子模块，然后进入仓库根目录。
 
    ```sh
-   git clone --recurse-submodules https://git.gitlab.arm.com/artificial-intelligence/ethos-u/ml-embedded-evaluation-kit.git
+   git clone --branch refactor/unified-cli --recurse-submodules https://github.com/Yoru3103/ml-embedded-evaluation-kit.git
    cd ml-embedded-evaluation-kit
    ```
 
@@ -39,33 +41,69 @@ SPDX-License-Identifier: Apache-2.0
 
    ```sh
    python mlek.py list
+   python mlek.py list img_class
    python mlek.py show img_class --variant tflm_fvp
    python mlek.py build img_class --variant tflm_fvp --dry-run
    ```
 
-## 三层配置
+## 三层配置与参数修改方式
 
-| 文件 | 用途 |
-| --- | --- |
-| `configs/machine.local.toml` | 本机工具链、FVP、默认并行数、VSI 地址和摄像头编号。默认值来自 `machine.example.toml`。 |
-| `configs/usecases/<usecase>.toml` | 版本控制中的用例主配置，包括模型、固件、运行方式和命名 variants。 |
-| `configs/usecases/<usecase>.local.toml` | 个人覆盖，例如模型路径、端口或特定 variant 的配置。此文件已被 Git 忽略。 |
+| 文件 | 是否必须 | 用途 |
+| --- | --- | --- |
+| `configs/machine.local.toml` | 可选（默认路径可不建） | 本机工具链、FVP、默认并行数、VSI 地址和摄像头编号。默认值与自动探测规则见 `configs/machine.example.toml`。 |
+| `configs/usecases/<usecase>.toml` | 已有（受 Git 管理） | 用例主配置，包含模型、固件、运行方式以及该用例全部可用的 `--variant`（定义在 `[variants.<名称>]` 下）。 |
+| `configs/usecases/<usecase>.local.toml` | 可选（按需新建） | 个人长期覆盖。**无需整份复制粘贴主配置**，新建空文件并**只写要改的那几行**即可；此文件已被 Git 忽略。 |
+
+### 如何查看可用 `--variant` 和生效配置
+
+1. **查看某用例的全部 `--variant` 及说明**：
+   ```sh
+   python mlek.py list qrcode
+   ```
+   也可以直接打开 `configs/usecases/<usecase>.toml`，每个 `[variants.<名称>]` 就是一个可传给 `--variant` 的预设名。
+2. **查看当前用例/预设下全部生效字段及默认值**：
+   ```sh
+   python mlek.py show qrcode --variant pte_fvp_dedicated
+   ```
+   输出的 JSON 显示当前预设和本地覆盖后的配置。适用字段可通过 `.local.toml` 或 `--set section.key=value` 覆盖。用例专属参数及生效阶段见各模块指南。
+3. **查看各子命令自身的命令行选项**：
+   ```sh
+   python mlek.py run --help
+   python mlek.py build --help
+   ```
+
+### 常见修改项速查（想改什么去哪改）
+
+| 想修改的内容 | 写在哪里 | 示例字段 |
+| --- | --- | --- |
+| 换预设（TFLM/PTE、FVP/FPGA、内存模式、VSI/UART） | 命令行 `--variant <名称>` | `--variant pte_fpga_dedicated` |
+| 改本机编译器 / FVP / 编译线程数 / WSL 摄像头 IP | `configs/machine.local.toml` | `[machine.windows] atfe_bin`、`fvp_path`、`default_jobs`、`[machine.wsl] vsi_host` |
+| 换测试图片 / 音频、标签、尺寸、类别数、缩放方式 | `configs/usecases/<usecase>.local.toml` 或 `--set` | `build.input_path`、`build.labels_path`、`build.image_size` / `image_width` / `image_height`、`build.num_classes`、`build.resize_mode` |
+| 换已编译模型、激活池大小、Timing Adapter、PMU 分组 | `configs/usecases/<usecase>.local.toml` 或 `--set` | `build.model_path`、`build.activation_buf_sz`、`build.ta_config_file`、`build.pmu_group`、`build.cache_size_kib` |
+| 改用例专属 CMake 参数（阈值、OBB、输入模式等） | `configs/usecases/<usecase>.local.toml` 或 `--set` | `build.cmake_options.<KEY>`（具体键名用 `show` 查看） |
+| 改源权重、校准集、量化/输出反量化方式、Vela 参数 | `configs/usecases/<usecase>.local.toml` 或 `--set` | `model.source_model`、`model.calibration_dir`、`model.preprocessing`、`model.output_type`、`model.extra_args` |
+| 改 FVP 超时、无头模式、fast 模式、VSI/UART 端口 | `configs/usecases/<usecase>.local.toml` 或 CLI 参数 | `run.vsi_port`、`run.vsi_resize_mode`、`run.uart_port`、`run.headless`、`run.fast` |
 
 CLI 先合并本机设置，再应用用例主配置、所选 variant、个人配置和个人 variant。`[*.windows]`、
-`[*.linux]` 和 `[*.wsl]` 指定平台覆盖，WSL 先继承 Linux 层。每次命令可用一个或多个
-`--set section.key=value` 临时覆盖最终值。路径可相对于仓库根目录，绝对路径也可用。
+`[*.linux]` 和 `[*.wsl]` 指定平台覆盖，WSL 先继承 Linux 层。临时改一次可以直接在命令行传
+`--set section.key=value`，无需创建 `.local.toml`。路径可相对于仓库根目录，绝对路径也可用。
 涉及模型的覆盖应在 `compile`、`build` 及对应运行命令中保持一致。
 
 ```toml
-# configs/usecases/coco_detection.local.toml
+# configs/usecases/coco_detection.local.toml（只需写要覆盖的字段，不必复制主文件）
 [model]
 source_model = "resources_downloaded/coco_detection/source/best_int8.tflite"
+
+[build]
+input_path = "resources/coco_detection/samples/000000058350.jpg"
 
 [variants.vsi_camera.run]
 vsi_port = 6000
 ```
 
 ```sh
+# 临时覆盖单个参数，不改任何文件
+python mlek.py build img_class --variant tflm_fvp --set build.input_path=resources/img_class/samples/dog.bmp
 python mlek.py show coco_detection --variant vsi_camera --set run.vsi_port=6002
 ```
 

@@ -34,7 +34,7 @@ ml-embedded-evaluation-kit/
 
 ---
 
-## 2. 5 分钟快速上手
+## 2. 统一入口与快速上手
 
 ### 环境前提
 
@@ -42,11 +42,59 @@ ml-embedded-evaluation-kit/
 - **至少一套 Arm 交叉工具链**：Linux/WSL 推荐 GNU Arm Toolchain (`arm-none-eabi-gcc`)；Windows 推荐 Arm Toolchain for Embedded (ATFE) 或 Arm Compiler 6 (AC6)。
 - **Corstone-320 FVP** 或 **MPS4 FPGA 开发板**（详见 [构建前提](docs/sections/building.md#build-prerequisites) 与 [Windows 构建指南](docs/sections/windows.md)）。
 
+### 子命令
+
+从仓库根目录运行 `python mlek.py <子命令>`。多数子命令需要指定用例，`list` 可以直接列出
+所有用例。选定预设后，构建、运行和交互命令使用同一个 `--variant`。
+
+| 子命令和必填参数 | 用途 |
+| --- | --- |
+| `list [usecase]` | 列出用例，或查看指定用例的配置路径、默认预设和全部可选预设。 |
+| `show <usecase>` | 以 JSON 展示合并配置后的 `machine`、`setup`、`model`、`build`、`run`、`package` 和 `send`。 |
+| `setup <usecase>` | 准备对应虚拟环境和依赖。默认资源预设还会获取模型，并按配置准备 NPU 模型。 |
+| `compile <usecase>` | 按预设导出、量化或编译模型。预编译预设检查已有模型，并按需要写出模型契约。 |
+| `build <usecase>` | 读取所需模型或契约，执行 CMake 配置和固件构建。 |
+| `run <usecase>` | 启动已构建的 FVP 或 Native 固件，按预设启动 VSI 或 Semihost 辅助服务。 |
+| `package <usecase>` | 为已构建的 FPGA 预设生成 MPS4 SSE-320 SD 卡部署包。 |
+| `send <usecase> <target>` | 通过常驻预设支持的通道提交图片、音频或摄像头图像，也可接收 Pico-face 输出。 |
+| `all <usecase>` | 顺序执行 `setup → compile → build`，可追加 `run` 或 `package`。 |
+
+### 命令行参数
+
+| 参数 | 适用子命令 | 默认值或来源 | 可选值与用途 |
+| --- | --- | --- | --- |
+| `-h`、`--help` | 总入口及全部子命令 | — | 查看当前入口的参数和说明。 |
+| `usecase` | 全部 | `list` 可省略，其余必填 | 用例名，例如 `img_class`、`qrcode`。从 `list` 查看全部名称。 |
+| `target` | `send` | 必填 | 输入文件路径，支持摄像头的预设可填 `camera`。Pico-face 取图时填写输出文件名。 |
+| `--variant <名称>` | 除 `list` 外的全部 | 用例配置的 `meta.default_variant` | 从 `list <usecase>` 选择。这一项决定框架、内存模式、目标和输入方式的预设组合。 |
+| `--platform <宿主>` | 除 `list` 外的全部 | 自动识别当前宿主 | `windows`、`linux`、`wsl`。用于选择宿主配置。预览另一宿主的命令时配合 `--dry-run`，实际执行在对应宿主进行。 |
+| `--set section.key=value ...` | 除 `list` 外的全部 | 无覆盖 | 临时覆盖已选预设的配置，可传多个键值。布尔值用 `true` 或 `false`，列表用 JSON 数组。 |
+| `--json` | `list`、`show` | `list` 默认文本，`show` 默认 JSON | 输出机器可读的 JSON。`show --json` 与 `show` 的输出相同。 |
+| `--dry-run` | `setup`、`compile`、`build`、`run`、`package`、`send`、`all`、`show` | 关闭 | 对执行命令预览动作、路径和参数。`show` 始终只显示配置。 |
+| `--jobs <数量>` | `setup`、`compile`、`build`、`all` | 资源准备和固件构建取 `machine.default_jobs`，模板为 `4`。模型编译取导出器默认值 | 正整数。控制默认资源准备和固件构建的并行数。统一模型导出和手部姿态 PT2E 导出也使用显式传入的线程数。 |
+| `--headless` | `run`、`all --run` | `run.headless` | 隐藏 FVP LCD 或当前预设支持的预览窗口。 |
+| `--fast` | `run`、`all --run` | `run.fast` | 向 FVP 的 Ethos-U 模型传递 fast 选项。固件 Timing Adapter 由 `build.timing_adapter_enabled` 配置。 |
+| `--timeout <秒>` | `run`、`all --run` | `run.timeout_seconds` | 非负整数，单位秒。常规模式 `0` 表示不限时，Pico-face 预览在 `0` 时使用 180 秒。 |
+| `--image <路径>` | `run`、`all --run` | 使用预设的输入来源 | 向 VSI 视频或 Semihost 辅助服务提供图片。静态样本用例在构建时设置 `build.input_path`。 |
+| `--audio <路径>` | `run`、`all --run` | 使用 `run.audio_source` 和预设的输入 | 在 VSI 音频预设中使用 WAV 输入。静态样本用例在构建时设置 `build.input_path`。 |
+| `--port <端口>` | `send` | `TCP` | `TCP` 连接 FVP 的 raw UART，`COMx` 在 Windows 连接板卡串口。Semihost 用例使用其预设的文件通道。 |
+| `--host <主机[:端口]>` | `send` | `127.0.0.1`，端口取 `run.uart_port` | 为 TCP UART 指定主机和可选端口，例如 `127.0.0.1:5000`。 |
+| `--baud <波特率>` | `send` | `send.baud_rate`，通常 `115200` | Windows UART 上传的波特率，须匹配板卡。Pico-face 取图使用接收脚本自身的设置。 |
+| `--denoise` | `send` | 关闭 | 在支持的英文 ASR、中文 ASR 和中文 KWS UART 音频上传前执行 RNNoise 降噪。 |
+| `--run` | `all` | 关闭 | 构建完成后追加 FVP 或 Native 运行。 |
+| `--package` | `all` | 关闭 | 构建完成后为 FPGA 预设追加 SD 卡打包。 |
+
+可用 `--set` 临时替换样本、指定并行度并预览构建命令。去掉 `--dry-run` 后即可执行。
+
+```sh
+python mlek.py build img_class --variant tflm_fvp --jobs 8 --set build.input_path=resources/img_class/samples/dog.bmp --dry-run
+```
+
 ### 3 步跑通第一个用例
 
 ```sh
 # 第 1 步：拉取仓库与子模块（若已克隆则仅执行 git submodule update）
-git clone --recurse-submodules https://github.com/Yoru3103/ml-embedded-evaluation-kit.git
+git clone --branch refactor/unified-cli --recurse-submodules https://github.com/Yoru3103/ml-embedded-evaluation-kit.git
 cd ml-embedded-evaluation-kit
 
 # 第 2 步（可选）：若工具链或 FVP 安装在非默认路径，复制并填写本机配置
@@ -59,32 +107,57 @@ cp configs/machine.example.toml configs/machine.local.toml
 # Copy-Item configs/machine.example.toml configs/machine.local.toml
 
 # 第 3 步：一键准备资源、编译并运行 FVP（以图像分类 img_class 为例）
-python mlek.py all img_class --run
+python mlek.py all img_class --variant tflm_fvp --run
 ```
 
-### `mlek.py` 常用命令
+Windows 的环境准备使用 Python 3.12 和 Python Launcher。Linux／WSL 中可用 `python3` 执行同样的
+命令。图像分类使用默认资源，FVP 启动后可在终端查看分类结果。其他用例所需模型和数据请查看
+[对应模块指南](#4-全部-18-个业务用例入口总表)。
 
-| 命令 | 说明 |
-| --- | --- |
-| `python mlek.py list` | 列出全部 18 个业务用例及所有内置 variant |
-| `python mlek.py show <usecase> [--variant <v>]` | 查看合并后的完整生效配置（支持 `--platform windows\|linux\|wsl` 与 `--json`） |
-| `python mlek.py setup <usecase> [--variant <v>]` | 准备对应虚拟环境、依赖与默认资源 |
-| `python mlek.py compile <usecase> [--variant <v>]` | 执行模型导出 / 量化 / Vela / ExecuTorch 编译并写出模型契约 |
-| `python mlek.py build <usecase> [--variant <v>]` | 校验模型契约并执行 CMake 配置与固件编译 |
-| `python mlek.py run <usecase> [--variant <v>]` | 启动 FVP 仿真（自动拉起本机 VSI/音频/Semihost 辅助服务）或运行 Native 可执行文件 |
-| `python mlek.py package <usecase> [--variant <v>]` | 打包 MPS4 SSE-320 FPGA SD 卡部署包并校验二进制段与 SHA-256 |
-| `python mlek.py send <usecase> <文件\|camera> [--variant <v>]` | 向常驻 FVP/FPGA 固件发送图片/音频或接收生成图像 |
-| `python mlek.py all <usecase> [--variant <v>] [--run] [--package]` | 串联执行 `setup -> compile -> build`（可选追加 `run` / `package`） |
+### 三层配置与参数修改指引
 
-> 所有执行类命令均支持 `--dry-run` 预览完整计划（不修改磁盘、不调用外部工具），并支持用 `--set section.key=value` 临时覆盖单个参数。
+1. **`configs/machine.local.toml`**（可选，Git 已忽略）：存放本机工具链、FVP、默认并行数、WSL 摄像头 IP 等机器级设置。**默认安装路径可不建此文件**，仅非默认路径时从 `configs/machine.example.toml` 复制一份填写。
+2. **`configs/usecases/<usecase>.toml`**（受 Git 管理）：每个业务用例的主配置。文件按**从常用到进阶**排布，打开任意一份 `.toml` 后直接看最上方即可：
+   - **文件顶部注释速查卡**：直接列出该用例最常改的 3–5 个字段与常用命令。
+   - **`[model]` 最前方**：`source_model`（源权重或预编译模型路径）、`calibration_dir` / `validation_dir` / `image_size` 等模型输入。
+   - **`[build]` 最前方**：`model_path`（直接指定固件模型。`build.from_contract=true` 的预设以契约里的模型为准）、`input_path`（测试图片/音频路径）、`labels_path`、输入尺寸与 `resize_mode`。
+   - **分隔注释线以下**：平台、工具链、NPU 硬件参数（通常随 `--variant` 自动切换，无需手动修改）。
+   - **文件下半部分 `[variants.<名称>]`**：该用例全部可用的 `--variant` 预设定义。
+3. **`configs/usecases/<usecase>.local.toml`**（可选，Git 已忽略）：**不需要整份复制粘贴！** 不建也能直接运行；只有当你想长期修改某些参数（如换模型/测试图）又不想污染 Git 时，手动新建同名 `.local.toml`，**只写需要修改的那几行**即可：
 
-### 三层配置机制
+```toml
+# 示例：configs/usecases/coco_detection.local.toml（只写要改的几行，不必复制主文件）
+[model]
+source_model = "resources_downloaded/coco_detection/source/best_int8.tflite"
 
-1. **`configs/machine.local.toml`**：个人本机路径（编译器 `bin`、FVP、默认并行数、WSL VSI 地址等），已被 `.gitignore` 忽略。
-2. **`configs/usecases/<usecase>.toml`**：受 Git 管理的业务用例主配置，包含基础默认项、平台覆写（`[*.windows]` / `[*.linux]` / `[*.wsl]`）及多套命名预设（`[variants.<name>]`）。
-3. **`configs/usecases/<usecase>.local.toml`**：个人临时覆盖（如换测试图片、改模型路径或阈值），已被 `.gitignore` 忽略，不污染仓库状态。
+[build]
+input_path = "resources/coco_detection/samples/000000058350.jpg"
+```
 
-详细说明请阅读 [统一命令行与配置手册](docs/sections/unified_cli.md)。
+临时试跑一次可直接用 `--set`，连 `.local.toml` 都不用建：
+
+```sh
+python mlek.py build img_class --variant tflm_fvp --set build.input_path=resources/img_class/samples/dog.bmp
+```
+
+**如何查参数 & 想改什么去哪改：**
+
+- 查某用例有哪些 `--variant`：`python mlek.py list <usecase>`（或查看 `configs/usecases/<usecase>.toml` 下半部分 `[variants.*]`）。
+- 查看当前用例和预设的生效配置，执行 `python mlek.py show <usecase> --variant <v>`。
+
+| 你想修改的内容 | 修改位置（及 TOML 内对应节） | 常见字段示例 |
+| --- | --- | --- |
+| 切换框架 / FVP 或 FPGA / 内存模式 / 摄像头或静态输入 | 命令行传 `--variant <名称>` | `--variant pte_fpga_dedicated`、`--variant vsi_camera` |
+| 本机工具链 / FVP 路径 / 默认编译线程数 / WSL VSI IP | `configs/machine.local.toml`（`[machine]` / `[machine.windows]` / `[machine.wsl]`） | `atfe_bin`、`fvp_path`、`default_jobs`、`vsi_host` |
+| 源权重（`.pt`/`.onnx`/`.tflite`）、校准集、量化/反量化参数 | `<usecase>.toml` 顶部 **`[model]`**（建议写入 `.local.toml` 或 `--set`） | `source_model`、`calibration_dir`、`validation_dir`、`preprocessing`、`output_type` |
+| 固件模型、测试图片/音频、标签文件、输入尺寸、类别数 | `<usecase>.toml` 顶部 **`[build]`**（建议写入 `.local.toml` 或 `--set`） | `model_path`、`input_path`、`labels_path`、`image_size` / `image_width` / `image_height`、`num_classes`、`resize_mode` |
+| 激活池大小、Timing Adapter、PMU 分组 | `<usecase>.toml` **`[build]`** 进阶段（写入 `.local.toml` 或 `--set`） | `activation_buf_sz`、`ta_config_file`、`pmu_group`、`cache_size_kib` |
+| 用例专属 CMake 开关（置信度/NMS 阈值、OBB、输入模式等） | `<usecase>.toml` **`[build.cmake_options]`**（写入 `.local.toml` 或 `--set`） | `<usecase>_SCORE_THRESHOLD`、`<usecase>_INPUT_MODE` 等 |
+| FVP 超时、无头模式、fast 模式、VSI/UART 端口 | `<usecase>.toml` **`[run]`** 或 CLI 参数 | `vsi_port`、`vsi_resize_mode`、`uart_port`、`headless`、`fast`（或直接 `--headless`、`--fast`、`--timeout`） |
+| FPGA 打包目录 | `<usecase>.toml` 的 `[package]`，或 `--set` | `package.output_dir`，默认 `build/packages/<用例>/<预设>` |
+
+各用例的参数、预设默认值和可复制的本地覆盖示例见 [用例入口总表](#4-全部-18-个业务用例入口总表)。
+更多示例（含 `.local.toml` 局部覆写写法）请阅读 [统一命令行与配置手册](docs/sections/unified_cli.md)。
 
 ---
 

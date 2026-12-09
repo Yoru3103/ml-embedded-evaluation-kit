@@ -1,5 +1,84 @@
 # Image Classification Code Sample
 
+## 统一 CLI 使用指南
+
+从仓库根目录执行命令。环境与工具路径见 [统一 CLI 手册](../sections/unified_cli.md)，预设来自 [`img_class.toml`](../../configs/usecases/img_class.toml)。
+
+### 预设与功能
+
+| 预设 | 框架 | 内存模式 | 目标 | 输入或功能 | 模型来源 |
+| --- | --- | --- | --- | --- | --- |
+| `tflm_fvp`（默认） | TFLM | Dedicated 384 KiB | FVP | 嵌入一张测试图做分类 | 默认资源 TFLite |
+| `tflm_fpga` | TFLM | Dedicated 384 KiB | MPS4 FPGA | 嵌入一张测试图做分类 | 默认资源 TFLite |
+| `et_fvp` | ExecuTorch | Dedicated 384 KiB | FVP | MobileNet 静态图片分类（U85-256） | 默认资源 PTE |
+| `vsi_camera` | TFLM | Dedicated 384 KiB | FVP | VSI 摄像头，KEY0 拍摄 | 默认资源 TFLite |
+| `vsi_camera_fast` | TFLM | Dedicated 384 KiB | FVP | VSI 连续采集，固件 Timing Adapter 关闭 | 默认资源 TFLite |
+| `semihost_camera` | TFLM | Dedicated 384 KiB | FVP | 常驻，接收文件或摄像头画面 | 默认资源 TFLite |
+
+### 首次构建和运行
+
+`setup` 会准备 MobileNet 默认模型。运行后查看终端输出的类别和分数。
+
+```sh
+python mlek.py all img_class --variant tflm_fvp --run
+```
+
+摄像头使用 `python mlek.py all img_class --variant vsi_camera --run`。在 FVP 窗口按 KEY0 采集一帧。WSL 搭配 Windows 摄像头时，先按 [VSI 摄像头指南](../../scripts/vsi/README.md) 在 Windows 启动服务。FPGA 打包使用 `python mlek.py all img_class --variant tflm_fpga --package`。
+
+### 已有模型和构建环境
+
+静态样本换图或修改源码后，重新构建并运行。同一预设的 `run` 直接启动已构建的固件。
+
+```sh
+python mlek.py build img_class --variant tflm_fvp
+python mlek.py run img_class --variant tflm_fvp
+```
+
+如果经常换图，可以先执行 `python mlek.py all img_class --variant semihost_camera --run` 启动常驻固件，再从第二个终端发送图片。
+
+```sh
+python mlek.py send img_class resources/img_class/samples/dog.bmp --variant semihost_camera
+```
+
+### 用例参数
+
+默认值以 `tflm_fvp` 预设为例，其他预设和本机覆盖可用 `show` 查看。
+公共 CLI 选项见 [总入口参数表](../../README.md#命令行参数)。表中配置键可用 `--set` 临时覆盖，
+也可按下节写入该用例的 `.local.toml`。
+
+| 参数 | 默认值或来源 | 生效阶段 | 可选值与用途 |
+| --- | --- | --- | --- |
+| `build.input_path` | `resources/img_class/samples/cat.bmp` | 构建 | 静态分类样本路径。 |
+| `build.image_size` | `224` 像素 | 构建 | 模型输入边长。更换模型尺寸时同步修改。 |
+| `build.model_path`、`build.labels_path` | 模型见 `model.source_model`，词表取该用例的 CMake 默认值 | 构建 | 替换兼容模型和标签。用 `et_fvp` 切换到 ExecuTorch 及其 NPU 配置。 |
+| `build.cmake_options.img_class_BUTTON_CAPTURE` | `vsi_camera` 为 `true`，`vsi_camera_fast` 为 `false` | 构建 | 选择 KEY0 拍摄或连续采集。请选对应预设以同时设置 FVP 按钮显示和摄像头服务。 |
+| `build.cmake_options.img_class_SEMIHOST_INPUT` | `semihost_camera` 为 `true` | 构建 | 开启常驻文件输入。该模式还需要相应的运行和发送配置，建议直接选预设。 |
+| `run.vsi_resize_mode`、`run.vsi_port` | VSI 摄像头预设为 `crop`、TCP `6000` | 运行 | 选择 `crop` 或 `letterbox` 并设置服务端口。WSL 双端模式同时修改 Windows 摄像头服务的设置。 |
+| `--image` | VSI 默认使用摄像头 | 运行 | 在支持的 VSI 或 Semihost FVP 预设中，用指定图片代替摄像头画面。 |
+
+```sh
+python mlek.py build img_class --variant tflm_fvp --set build.input_path=resources/img_class/samples/dog.bmp
+```
+
+### 本地配置
+
+新建 `configs/usecases/img_class.local.toml`，粘贴需要覆盖的项。Git 会忽略这个文件，修改只对下方指定的预设生效。
+
+```toml
+[variants.tflm_fvp.build]
+input_path = "resources/img_class/samples/dog.bmp"
+```
+
+把 `input_path` 改为自己的文件即可。已有兼容模型时同一节可设置 `model_path`，输入边长和词表用 `image_size` 和 `labels_path` 对齐。切换框架请选 `et_fvp`，它也切换模型和 NPU 配置。
+
+```sh
+python mlek.py show img_class --variant tflm_fvp
+```
+
+`show` 可核对合并后的配置。路径从仓库根目录解析，也可以填写本机绝对路径。
+
+> 下文保留模型与应用说明，以及手工构建或旧脚本的参考步骤。
+
 - [Image Classification Code Sample](./img_class.md#image-classification-code-sample)
   - [Introduction](./img_class.md#introduction)
     - [Prerequisites](./img_class.md#prerequisites)

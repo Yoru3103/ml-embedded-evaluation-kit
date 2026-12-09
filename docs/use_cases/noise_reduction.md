@@ -1,5 +1,72 @@
 # Noise Reduction Code Sample
 
+## 统一 CLI 使用指南
+
+从仓库根目录执行命令。环境与工具路径见 [统一 CLI 手册](../sections/unified_cli.md)，预设来自 [`noise_reduction.toml`](../../configs/usecases/noise_reduction.toml)。
+
+### 预设与功能
+
+| 预设 | 框架 | 内存模式 | 目标 | 输入或功能 | 模型来源 |
+| --- | --- | --- | --- | --- | --- |
+| `tflm_fvp_dedicated`（默认） | TFLM | Dedicated 256 KiB | FVP | 静态 WAV 降噪 | 默认资源 TFLite |
+| `tflm_fpga_dedicated` | TFLM | Dedicated 256 KiB | MPS4 FPGA | 静态 WAV 降噪 | 默认资源 TFLite |
+| `fvp_save_wav` | TFLM | Dedicated 256 KiB | FVP | 静态 WAV 降噪并保存输出文件 | 默认资源 TFLite |
+
+### 首次构建和运行
+
+`setup` 会准备默认 RNNoise 模型。要试听结果，选 `fvp_save_wav`。
+
+```sh
+python mlek.py all noise_reduction --variant fvp_save_wav --run
+```
+
+终端显示 `Semihost output directory`。在该目录查看降噪后的 WAV。FPGA 打包使用 `python mlek.py all noise_reduction --variant tflm_fpga_dedicated --package`。
+
+### 已有模型和构建环境
+
+模型和环境已准备好时，改测试 WAV 后重新嵌入样本并启动 FVP。
+
+```sh
+python mlek.py build noise_reduction --variant fvp_save_wav
+python mlek.py run noise_reduction --variant fvp_save_wav
+```
+
+### 用例参数
+
+默认值以 `tflm_fvp_dedicated` 预设为例，其他预设和本机覆盖可用 `show` 查看。
+公共 CLI 选项见 [总入口参数表](../../README.md#命令行参数)。表中配置键可用 `--set` 临时覆盖，
+也可按下节写入该用例的 `.local.toml`。
+
+| 参数 | 默认值或来源 | 生效阶段 | 可选值与用途 |
+| --- | --- | --- | --- |
+| `build.input_path` | `resources/noise_reduction/samples/p232_113.wav` | 构建 | 指定待降噪的 WAV。固件构建阶段嵌入音频。 |
+| `build.model_path` | 默认 RNNoise，路径见 `model.source_model` | 构建 | 指定兼容的 RNNoise TFLite 模型。 |
+| `build.cmake_options.noise_reduction_SAVE_WAV` | 普通预设为 `false`（CMake），`fvp_save_wav` 为 `true` | 构建、运行 | 保存降噪 WAV。FVP 路径需要 Semihosting，`fvp_save_wav` 已同时启用。 |
+| `build.build_dir` | `build/noise_reduction/<预设>` | 构建、运行 | 构建目录，也是 `fvp_save_wav` 的 WAV 输出目录。构建和运行要使用相同值。 |
+
+```sh
+python mlek.py build noise_reduction --variant fvp_save_wav --set build.input_path=resources/noise_reduction/samples/p232_208.wav
+```
+
+### 本地配置
+
+新建 `configs/usecases/noise_reduction.local.toml`，粘贴需要覆盖的项。Git 会忽略这个文件，修改只对下方指定的预设生效。
+
+```toml
+[variants.fvp_save_wav.build]
+input_path = "resources/noise_reduction/samples/p232_208.wav"
+```
+
+把 `input_path` 改为待处理 WAV。此预设在构建时嵌入音频，换音频后重新执行 `build`。
+
+```sh
+python mlek.py show noise_reduction --variant fvp_save_wav
+```
+
+`show` 可核对合并后的配置。路径从仓库根目录解析，也可以填写本机绝对路径。
+
+> 下文保留模型与应用说明，以及手工构建或旧脚本的参考步骤。
+
 - [Noise Reduction Code Sample](./noise_reduction.md#noise-reduction-code-sample)
   - [Introduction](./noise_reduction.md#introduction)
   - [How the default neural network model works](./noise_reduction.md#how-the-default-neural-network-model-works)

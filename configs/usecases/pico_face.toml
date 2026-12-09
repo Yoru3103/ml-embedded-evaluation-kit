@@ -2,6 +2,24 @@
 # <open-source-office@arm.com>
 # SPDX-License-Identifier: Apache-2.0
 
+# ============================================================================
+# pico_face 常用修改速查
+# 提示：无需整份复制本文件！长期个人修改请新建同目录
+#   configs/usecases/pico_face.local.toml  （只写需要修改的节和键即可）
+# 临时修改一次可直接传：--set section.key=value
+#
+# 最常修改字段位置（已置顶在各节最前方）：
+#   [model]               模型源/预编译路径与量化输入 : source_model
+#   [build]               固件模型、输入样本与尺寸   : model_path、input_path、use_single_input
+#   [build.cmake_options] 用例专属开关/阈值         : pico_face_SEED、pico_face_STEPS、pico_face_CLASS_ID、pico_face_GUIDANCE、pico_face_SAVE_IMAGE
+#   [variants.<名称>]     全部 --variant 预设       : 见本文件下半部分
+#
+# 常用命令：
+#   python mlek.py list pico_face                      # 查看全部 --variant 说明
+#   python mlek.py show pico_face --variant fvp_dedicated  # 查看全部生效参数
+#   python mlek.py all pico_face --run                 # 按默认预设一键跑通
+# ============================================================================
+
 [meta]
 name = "pico_face"
 use_case_dir = "pico_face"
@@ -9,20 +27,11 @@ description = "ExecuTorch DiT and VAE face image generation"
 category = "vision"
 default_variant = "fvp_dedicated"
 
-[setup]
-environment = "executorch"
-use_default_resources = false
-default_resource_use_case = ""
-additional_npu_configs = []
-extra_requirements = []
-onnx2tf_venv = false
-
-[setup.windows]
-extra_packages = ["tosa-tools==2026.5.0", "ml-dtypes==0.5.1"]
-
 [model]
-mode = "pico_face"
+# --- 常用：模型路径与导出/量化输入 ---
 source_model = "../arm-pico-face/CMSIS-Executorch/model/pico_faces"
+# --- 进阶：模型编译与 NPU 参数（通常随 --variant 自动切换） ---
+mode = "pico_face"
 output_dir = "resources_downloaded/pico_face/u85-1024-dedicated-384k"
 contract_file = ""
 format = "pte"
@@ -35,6 +44,12 @@ extra_args = ["--variant", "m3_long_cfg"]
 linux_only = false
 
 [build]
+# --- 常用：固件模型、输入样本与尺寸（model_path 留空时自动沿用 [model]） ---
+model_path = ""
+input_path = ""
+labels_path = ""
+use_single_input = true
+# --- 进阶：平台、工具链与硬件参数（通常通过 --variant 切换） ---
 framework = "executorch"
 target_platform = "mps4"
 target_subsystem = "sse-320"
@@ -50,15 +65,11 @@ timing_adapter_enabled = true
 ta_config_file = "scripts/cmake/timing_adapter/ta_config_u85_sys_dram_1024.cmake"
 pmu_group = ""
 activation_buf_sz = "0x00400000"
-use_single_input = true
 interactive_mode = false
 cpu_profile_enabled = true
 display_enabled = false
 semihosting_enabled = true
 vsi_enabled = false
-model_path = ""
-input_path = ""
-labels_path = ""
 build_dir = ""
 from_contract = true
 
@@ -75,16 +86,26 @@ ML_FWK_TMP_MEM_BASE = "0x94000000"
 ML_FWK_TMP_MEM_SIZE = "0x00400000"
 
 [run]
+# --- 常用：仿真运行模式、超时与外设端口 ---
 mode = "static"
-fast = false
 headless = true
+fast = false
 timeout_seconds = 0
 vsi_resize_mode = "crop"
-vsi_capture_on_space = false
-button_capture = false
 uart_port = 5000
 audio_source = "mic"
-extra_fvp_args = ["-C", "mps4_board.subsystem.cpu0.semihosting-stack_base=0", "-C", "mps4_board.subsystem.cpu0.semihosting-heap_limit=0", "--simlimit", "120", "--stat"]
+# --- 进阶：VSI/FVP 细节参数 ---
+vsi_capture_on_space = false
+button_capture = false
+extra_fvp_args = [
+    "-C",
+    "mps4_board.subsystem.cpu0.semihosting-stack_base=0",
+    "-C",
+    "mps4_board.subsystem.cpu0.semihosting-heap_limit=0",
+    "--simlimit",
+    "120",
+    "--stat",
+]
 
 [package]
 enabled = false
@@ -96,6 +117,21 @@ output_dir = ""
 mode = "none"
 protocol_demo = ""
 baud_rate = 115200
+
+[setup]
+environment = "executorch"
+use_default_resources = false
+default_resource_use_case = ""
+additional_npu_configs = []
+extra_requirements = []
+onnx2tf_venv = false
+
+[setup.windows]
+extra_packages = ["tosa-tools==2026.5.0", "ml-dtypes==0.5.1"]
+
+# ============================================================================
+# 内置预设（--variant <名称>），以下每一项均可直接传给 --variant
+# ============================================================================
 
 [variants.fvp_dedicated]
 description = "Generate a four-step RGB image on FVP"

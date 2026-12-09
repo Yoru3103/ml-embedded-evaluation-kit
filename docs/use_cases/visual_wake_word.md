@@ -1,5 +1,72 @@
 # Visual Wake Word Code Sample
 
+## 统一 CLI 使用指南
+
+从仓库根目录执行命令。环境与工具路径见 [统一 CLI 手册](../sections/unified_cli.md)，预设来自 [`vww.toml`](../../configs/usecases/vww.toml)。
+
+### 预设与功能
+
+| 预设 | 框架 | 内存模式 | 目标 | 输入或功能 | 模型来源 |
+| --- | --- | --- | --- | --- | --- |
+| `tflm_fvp_dedicated`（默认） | TFLM | Dedicated 256 KiB | FVP | 人形存在分类 | 默认资源 TFLite |
+| `tflm_fpga_dedicated` | TFLM | Dedicated 256 KiB | MPS4 FPGA | 人形存在分类 | 默认资源 TFLite |
+| `tflm_fpga_shared` | TFLM | Shared | MPS4 FPGA | 人形存在分类 | 默认资源 TFLite |
+
+### 首次构建和运行
+
+`setup` 会准备此用例的默认模型和依赖。以下命令使用仓库自带样本。
+
+```sh
+python mlek.py all vww --variant tflm_fvp_dedicated --run
+```
+
+FVP 输出人形存在分类结果。 FPGA 使用表中对应预设，将 `--run` 改为 `--package`。
+
+### 已有模型和构建环境
+
+模型和构建环境已经准备好时，用同一预设直接构建并运行。
+
+```sh
+python mlek.py build vww --variant tflm_fvp_dedicated
+python mlek.py run vww --variant tflm_fvp_dedicated
+```
+
+### 用例参数
+
+默认值以 `tflm_fvp_dedicated` 预设为例，其他预设和本机覆盖可用 `show` 查看。
+公共 CLI 选项见 [总入口参数表](../../README.md#命令行参数)。表中配置键可用 `--set` 临时覆盖，
+也可按下节写入该用例的 `.local.toml`。
+
+| 参数 | 默认值或来源 | 生效阶段 | 可选值与用途 |
+| --- | --- | --- | --- |
+| `build.input_path` | `resources/vww/samples/man_in_red_jacket.png` | 构建 | 测试图片文件或目录。 |
+| `build.image_size` | `128` 像素 | 构建 | 方形模型的输入边长。换样本时沿用模型尺寸。 |
+| `build.model_path` | 默认 VWW TFLite，路径见 `model.source_model` | 构建 | 替换兼容的分类模型。 |
+| `build.labels_path` | `resources/vww/labels/visual_wake_word_labels.txt` | 构建 | 分类词表，按模型的输出顺序排列。 |
+
+```sh
+python mlek.py build vww --variant tflm_fvp_dedicated --set build.input_path=resources/vww/samples/st_paul_s_cathedral.png
+```
+
+### 本地配置
+
+新建 `configs/usecases/vww.local.toml`，粘贴需要覆盖的项。Git 会忽略这个文件，修改只对下方指定的预设生效。
+
+```toml
+[variants.tflm_fvp_dedicated.build]
+input_path = "resources/vww/samples/st_paul_s_cathedral.png"
+```
+
+更换测试图时改 `input_path`。更换模型时可以在同一节设置 `model_path`、`labels_path` 和匹配模型的 `image_size`。
+
+```sh
+python mlek.py show vww --variant tflm_fvp_dedicated
+```
+
+`show` 可核对合并后的配置。路径从仓库根目录解析，也可以填写本机绝对路径。
+
+> 下文保留模型与应用说明，以及手工构建或旧脚本的参考步骤。
+
 - [Visual Wake Word Code Sample](./visual_wake_word.md#visual-wake-word-code-sample)
   - [Introduction](./visual_wake_word.md#introduction)
     - [Prerequisites](./visual_wake_word.md#prerequisites)

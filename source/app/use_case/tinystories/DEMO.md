@@ -4,6 +4,18 @@ SPDX-License-Identifier: Apache-2.0 -->
 
 # TinyStories UART demo
 
+## 统一 CLI 快速入口（推荐，Windows / Linux / WSL 通用）
+
+推荐使用根目录 `mlek.py` 替代旧 PowerShell 命令，配置见 [`configs/usecases/tinystories.toml`](../../../../configs/usecases/tinystories.toml)：
+
+```sh
+python mlek.py list tinystories
+python mlek.py all tinystories --variant demo_fvp --run      # FVP 交互式 UART 演示
+python mlek.py all tinystories --variant demo_fpga --package # MPS4 FPGA 演示固件打包
+```
+
+> 以下保留原 PowerShell 构建步骤、交互指令与验收记录作为对照。
+
 This independent build selects `tinystories_MODE=DEMO`; the default `TEST` mode
 retains fixed-prompt smoke checks and immediate profiling output. The first demo
 targets MPS4 SSE-320 / U85 Z1024, Dedicated SRAM 1258304 bytes. Display is off.

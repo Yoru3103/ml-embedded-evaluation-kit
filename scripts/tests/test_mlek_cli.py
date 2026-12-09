@@ -142,6 +142,11 @@ class CliTests(unittest.TestCase):
         self.assertTrue(set(env.PLATFORMS).isdisjoint(build))
         self.assertEqual(["one"], config.merge({"a": [1, 2]}, {"a": ["one"]})["a"])
         self.assertNotIn("img_class.local", json.loads(self.invoke("list", "--json")))
+        detail = self.invoke("list", "img_class")
+        self.assertIn("configs/usecases/img_class.toml", detail)
+        self.assertIn("tflm_fvp (default)", detail)
+        detail_json = json.loads(self.invoke("list", "img_class", "--json"))
+        self.assertIn("tflm_fvp", detail_json["variants"])
 
     def test_invalid_profiles(self):
         """Reject invalid selections and malformed or incompatible overrides."""

@@ -78,6 +78,29 @@ def discover(root: Path) -> dict:
     return profiles
 
 
+def describe_usecase(root: Path, usecase: str) -> dict:
+    """Inspect one use case's config files and variant descriptions.
+
+    :param root:    Repository directory.
+    :param usecase: Business use-case name.
+    :returns:       Metadata, config paths and variant descriptions.
+    """
+    path = root / "configs/usecases" / f"{usecase}.toml"
+    if not path.is_file():
+        raise ValueError(f"Unknown usecase {usecase}. Run mlek.py list")
+    profile = read_toml(path)
+    local = path.with_suffix(".local.toml")
+    variants = {name: data.get("description", "") for name, data in profile["variants"].items()}
+    if local.is_file():
+        for name, data in read_toml(local).get("variants", {}).items():
+            variants[name] = data.get("description", variants.get(name, "(local variant)"))
+    return profile["meta"] | {
+        "config_file": f"configs/usecases/{usecase}.toml",
+        "local_override_file": f"configs/usecases/{usecase}.local.toml",
+        "variants": variants,
+    }
+
+
 def coerce(value: str) -> Any:
     """Interpret command-line booleans, numbers and JSON arrays.
 

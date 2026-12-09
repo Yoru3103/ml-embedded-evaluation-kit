@@ -2,6 +2,24 @@
 # <open-source-office@arm.com>
 # SPDX-License-Identifier: Apache-2.0
 
+# ============================================================================
+# asr 常用修改速查
+# 提示：无需整份复制本文件！长期个人修改请新建同目录
+#   configs/usecases/asr.local.toml  （只写需要修改的节和键即可）
+# 临时修改一次可直接传：--set section.key=value
+#
+# 最常修改字段位置（已置顶在各节最前方）：
+#   [model]               模型源/预编译路径与量化输入 : source_model
+#   [build]               固件模型、输入样本与尺寸   : model_path、input_path、labels_path、use_single_input
+#   [build.cmake_options] 用例专属开关/阈值         : asr_INPUT_MODE
+#   [variants.<名称>]     全部 --variant 预设       : 见本文件下半部分
+#
+# 常用命令：
+#   python mlek.py list asr                      # 查看全部 --variant 说明
+#   python mlek.py show asr --variant tflm_fvp_dedicated  # 查看全部生效参数
+#   python mlek.py all asr --run                 # 按默认预设一键跑通
+# ============================================================================
+
 [meta]
 name = "asr"
 use_case_dir = "asr"
@@ -9,17 +27,11 @@ description = "Wav2Letter and Conformer English speech recognition"
 category = "upstream"
 default_variant = "tflm_fvp_dedicated"
 
-[setup]
-environment = "tflm"
-use_default_resources = true
-default_resource_use_case = ""
-additional_npu_configs = ["ethos-u85-1024:Dedicated_Sram"]
-extra_requirements = []
-onnx2tf_venv = false
-
 [model]
-mode = "default_resource"
+# --- 常用：模型路径与导出/量化输入 ---
 source_model = "resources_downloaded/asr/wav2letter_pruned_int8_vela_Z1024_Dedicated_Sram.tflite"
+# --- 进阶：模型编译与 NPU 参数（通常随 --variant 自动切换） ---
+mode = "default_resource"
 output_dir = ""
 contract_file = ""
 format = "tflm"
@@ -35,6 +47,12 @@ linux_only = false
 source_model = "resources_downloaded/windows/asr/wav2letter_pruned_int8_vela_Z1024_Dedicated_Sram.tflite"
 
 [build]
+# --- 常用：固件模型、输入样本与尺寸（model_path 留空时自动沿用 [model]） ---
+model_path = ""
+input_path = "resources/asr/samples/another_door.wav"
+labels_path = "resources/asr/labels/labels_wav2letter.txt"
+use_single_input = true
+# --- 进阶：平台、工具链与硬件参数（通常通过 --variant 切换） ---
 framework = "tflm"
 target_platform = "mps4"
 target_subsystem = "sse-320"
@@ -50,15 +68,11 @@ timing_adapter_enabled = true
 ta_config_file = "scripts/cmake/timing_adapter/ta_config_u85_sys_dram_mid.cmake"
 pmu_group = ""
 activation_buf_sz = "0x00200000"
-use_single_input = true
 interactive_mode = false
 cpu_profile_enabled = true
 display_enabled = true
 semihosting_enabled = false
 vsi_enabled = false
-model_path = ""
-input_path = "resources/asr/samples/another_door.wav"
-labels_path = "resources/asr/labels/labels_wav2letter.txt"
 build_dir = ""
 from_contract = false
 
@@ -69,15 +83,17 @@ toolchain = "atfe"
 asr_INPUT_MODE = "STATIC"
 
 [run]
+# --- 常用：仿真运行模式、超时与外设端口 ---
 mode = "static"
-fast = false
 headless = false
+fast = false
 timeout_seconds = 0
 vsi_resize_mode = "crop"
-vsi_capture_on_space = false
-button_capture = false
 uart_port = 5000
 audio_source = "mic"
+# --- 进阶：VSI/FVP 细节参数 ---
+vsi_capture_on_space = false
+button_capture = false
 extra_fvp_args = []
 
 [package]
@@ -90,6 +106,18 @@ output_dir = ""
 mode = "none"
 protocol_demo = ""
 baud_rate = 115200
+
+[setup]
+environment = "tflm"
+use_default_resources = true
+default_resource_use_case = ""
+additional_npu_configs = ["ethos-u85-1024:Dedicated_Sram"]
+extra_requirements = []
+onnx2tf_venv = false
+
+# ============================================================================
+# 内置预设（--variant <名称>），以下每一项均可直接传给 --variant
+# ============================================================================
 
 [variants.tflm_fvp_dedicated]
 description = "TFLM on FVP with 256 KiB Dedicated SRAM"

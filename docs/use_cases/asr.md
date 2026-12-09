@@ -1,5 +1,93 @@
 # Automatic Speech Recognition Code Sample
 
+## 统一 CLI 使用指南
+
+从仓库根目录执行命令。环境与工具路径见 [统一 CLI 手册](../sections/unified_cli.md)，预设来自 [`asr.toml`](../../configs/usecases/asr.toml)。
+
+### 预设与功能
+
+| 预设 | 框架 | 内存模式 | 目标 | 输入或功能 | 模型来源 |
+| --- | --- | --- | --- | --- | --- |
+| `tflm_fvp_dedicated`（默认） | TFLM | Dedicated 256 KiB | FVP | Wav2Letter 静态 WAV 转写 | 默认资源 TFLite |
+| `tflm_fpga_dedicated` | TFLM | Dedicated 256 KiB | MPS4 FPGA | Wav2Letter 静态 WAV 转写 | 默认资源 TFLite |
+| `tflm_stage_profile` | TFLM | Dedicated 256 KiB | MPS4 FPGA | Wav2Letter 六阶段计时 | 默认资源 TFLite |
+| `conformer_fvp_dedicated` | ExecuTorch | Dedicated 256 KiB | FVP | Conformer 静态 WAV 转写 | 自备预编译 PTE |
+| `conformer_fpga_dedicated` | ExecuTorch | Dedicated 256 KiB | MPS4 FPGA | Conformer 静态 WAV 转写 | 自备预编译 PTE |
+| `conformer_stage_profile` | ExecuTorch | Dedicated 256 KiB | MPS4 FPGA | Conformer 六阶段计时 | 自备预编译 PTE |
+| `conformer_vsi_audio` | ExecuTorch | Dedicated 256 KiB | FVP | Conformer 麦克风或 WAV 流 | 自备预编译 PTE |
+| `conformer_uart_fvp` | ExecuTorch | Dedicated 256 KiB | FVP | 常驻，通过 TCP UART 接收 WAV | 自备预编译 PTE |
+| `conformer_uart_fpga` | ExecuTorch | Dedicated 256 KiB | MPS4 FPGA | 常驻，通过板卡 UART 接收 WAV | 自备预编译 PTE |
+
+### 首次构建和运行
+
+默认 Wav2Letter 由 `setup` 准备。运行后在终端查看样本转写。
+
+```sh
+python mlek.py all asr --variant tflm_fvp_dedicated --run
+```
+
+Conformer 先用 `show` 查看对应预设的 `model.source_model`，放入已编译的 U85-1024 Dedicated 256 KiB PTE。要跑常驻模式，执行以下命令并在第二个终端发送 WAV。
+
+```sh
+python mlek.py all asr --variant conformer_uart_fvp --run
+```
+
+第二个终端上传音频。
+
+```sh
+python mlek.py send asr resources/asr/samples/another_door.wav --variant conformer_uart_fvp --port TCP --host 127.0.0.1:5000
+```
+
+### 已有模型和构建环境
+
+环境和模型已经准备好时，执行相同预设的 `build` 和 `run`。板卡预设使用 `--package`。
+
+```sh
+python mlek.py build asr --variant tflm_fvp_dedicated
+python mlek.py run asr --variant tflm_fvp_dedicated
+python mlek.py all asr --variant conformer_uart_fpga --package
+```
+
+### 用例参数
+
+默认值以 `tflm_fvp_dedicated` 预设为例，其他预设和本机覆盖可用 `show` 查看。
+公共 CLI 选项见 [总入口参数表](../../README.md#命令行参数)。表中配置键可用 `--set` 临时覆盖，
+也可按下节写入该用例的 `.local.toml`。
+
+| 参数 | 默认值或来源 | 生效阶段 | 可选值与用途 |
+| --- | --- | --- | --- |
+| `build.input_path` | `resources/asr/samples/another_door.wav` | 构建 | 静态 WAV。VSI WAV 由 `run --audio` 指定，UART WAV 由 `send` 传入。 |
+| `build.model_path`、`model.source_model` | Wav2Letter 默认 TFLite，Conformer 预设用外部 PTE | 模型准备、构建 | 直接嵌入模型或修改对应预设的源路径。 |
+| `build.labels_path` | `labels_wav2letter.txt`。Conformer 使用 `librispeech_sp.pieces` | 构建 | 选择与模型匹配的转写词表。 |
+| `build.cmake_options.asr_INPUT_MODE` | `STATIC` | 构建 | 可选 `STATIC`、`VSI`、`UART`。优先选对应预设以匹配运行和发送通道。 |
+| `build.cmake_options.asr_VSI_VAD_RMS` | `conformer_vsi_audio` 为 `800` | 构建 | 以 16-bit PCM 振幅单位计的语音检测 RMS 阈值。 |
+| `build.cmake_options.asr_VSI_SILENCE_MS`、`build.cmake_options.asr_VSI_PRE_ROLL_MS` | `conformer_vsi_audio` 为 `1000`、`600` 毫秒 | 构建 | 分别设定判定句末的静音时间和保留的语音前音频长度。 |
+| `run.vsi_port`、`run.uart_port` | VSI 音频为 `6010`，FVP raw UART 为 `5000` | 运行、发送 | 配置不同通道的 TCP 端口。改 UART 端口时，`send --host` 或终端客户端使用同一端口。 |
+| `--audio`、`--denoise` | 使用预设的音频源，上传降噪默认关闭 | 运行、发送 | `run --audio` 为 VSI 指定 WAV，`send --denoise` 对本次 UART 上传的 WAV 做降噪。 |
+
+```sh
+python mlek.py run asr --variant conformer_vsi_audio --audio resources/asr/samples/another_door.wav
+```
+
+### 本地配置
+
+新建 `configs/usecases/asr.local.toml`，粘贴需要覆盖的项。Git 会忽略这个文件，修改只对下方指定的预设生效。
+
+```toml
+[variants.tflm_fvp_dedicated.build]
+input_path = "resources/asr/samples/testing_routine.wav"
+```
+
+这个例子只替换 Wav2Letter 的静态样本。Conformer 使用单独的 `conformer_*` 预设。为 Conformer 指定本机 PTE 时，在对应预设的 `model` 节改 `source_model`。
+
+```sh
+python mlek.py show asr --variant tflm_fvp_dedicated
+```
+
+`show` 可核对合并后的配置。路径从仓库根目录解析，也可以填写本机绝对路径。
+
+> 下文保留模型与应用说明，以及手工构建或旧脚本的参考步骤。
+
 - [Automatic Speech Recognition Code Sample](./asr.md#automatic-speech-recognition-code-sample)
   - [Introduction](./asr.md#introduction)
     - [Preprocessing and feature extraction](./asr.md#preprocessing-and-feature-extraction)

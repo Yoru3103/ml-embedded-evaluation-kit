@@ -1,5 +1,86 @@
 # TinyStories FPGA generation and timing
 
+## 统一 CLI 使用指南
+
+从仓库根目录执行命令。环境与工具路径见 [统一 CLI 手册](../../../../docs/sections/unified_cli.md)，预设来自 [`tinystories.toml`](../../../../configs/usecases/tinystories.toml)。
+
+### 预设与功能
+
+| 预设 | 框架 | 内存模式 | 目标 | 输入或功能 | 模型来源 |
+| --- | --- | --- | --- | --- | --- |
+| `test_fvp`（默认） | ExecuTorch | Dedicated 1228.8125 KiB | FVP | 128-token 固定 prompt 回归 | 自备预编译 PTE |
+| `demo_fvp` | ExecuTorch | Dedicated 1228.8125 KiB | FVP | 128-token TCP UART 文本续写 | 自备预编译 PTE |
+| `demo_fvp_floor1e3` | ExecuTorch | Dedicated 1228.8125 KiB | FVP | 64-token TCP UART 文本续写 | 自备预编译 PTE |
+| `demo_fpga` | ExecuTorch | Dedicated 1228.8125 KiB | MPS4 FPGA | 128-token 板卡 UART 文本续写 | 自备预编译 PTE |
+
+### 首次构建和运行
+
+先准备与所选上下文版本匹配的 PTE 和 `resources_downloaded/tinystories42m/tokenizer_surfaces.bin`。交互预设还需同目录的 `tokenizer_encoder.bin`。资产包和编码器准备见 [UART 演示文档](DEMO.md)。
+
+```sh
+python mlek.py all tinystories --variant test_fvp --run
+```
+
+固定 prompt 模式会打印生成文本和计时。交互模式启动后，等固件报告 `READY`，在第二个终端连接 TCP UART：
+
+```sh
+python mlek.py all tinystories --variant demo_fvp --run
+```
+
+第二个终端连接控制台。
+
+```sh
+python source/app/use_case/tinystories/tools/fvp_console.py --host 127.0.0.1 --port 5000
+```
+
+FPGA 交互版用 `python mlek.py all tinystories --variant demo_fpga --package`。
+
+### 已有模型和构建环境
+
+首次接入或更换 PTE 后，执行对应预设的 `compile` 来登记契约。已有模型和契约时，可直接执行：
+
+```sh
+python mlek.py build tinystories --variant test_fvp
+python mlek.py run tinystories --variant test_fvp
+```
+
+### 用例参数
+
+默认值以 `test_fvp` 预设为例，其他预设和本机覆盖可用 `show` 查看。
+公共 CLI 选项见 [总入口参数表](../../../../README.md#命令行参数)。表中配置键可用 `--set` 临时覆盖，
+也可按下节写入该用例的 `.local.toml`。
+
+| 参数 | 默认值或来源 | 生效阶段 | 可选值与用途 |
+| --- | --- | --- | --- |
+| `model.source_model` | 默认 128-token INT16 KV PTE，完整路径见 `show` | 模型契约 | 更换模型后重新登记契约，模型的上下文和 KV 布局要匹配固件。 |
+| `build.cmake_options.tinystories_CONTEXT`、`build.cmake_options.tinystories_MODE` | `128` token、`TEST` | 构建 | 预设覆盖 64 或 128 token。`TEST` 为固定 prompt，`DEMO` 为常驻交互。 |
+| `build.cmake_options.tinystories_TOKENIZER_PATH`、`build.cmake_options.tinystories_ENCODER_PATH` | `resources_downloaded/tinystories42m/` 内的 `tokenizer_surfaces.bin`、`tokenizer_encoder.bin` | 构建 | 生成文本用 tokenizer 表。交互模式还需要配套的 BPE 编码表。 |
+| `build.cmake_options.tinystories_CACHE_CLAMP_OPTIMIZED`、`build.cmake_options.tinystories_CACHE_CLAMP_SPECIALIZED` | `test_fvp` 两项为 `true`，floor 1e-3 预设关闭 | 构建 | 对应 INT16 KV 的 clamp 路径，按模型版本选择预设。 |
+| `run.uart_port` | `demo_fvp` TCP `5000` | 运行 | 修改 FVP UART 端口，控制台客户端使用相同的 `--port`。 |
+
+```sh
+python mlek.py run tinystories --variant demo_fvp --set run.uart_port=5001
+```
+
+### 本地配置
+
+新建 `configs/usecases/tinystories.local.toml`，粘贴需要覆盖的项。Git 会忽略这个文件，修改只对下方指定的预设生效。
+
+```toml
+[variants.demo_fvp.run]
+uart_port = 5001
+```
+
+当 5000 已被占用，可以把客户端也改用 5001。换模型时，在同一预设的 `model` 节改 `source_model`，并核对上下文长度、tokenizer 和内存布局，再更新该预设的契约。
+
+```sh
+python mlek.py show tinystories --variant demo_fvp
+```
+
+`show` 可核对合并后的配置。路径从仓库根目录解析，也可以填写本机绝对路径。
+
+> 下文保留模型与应用说明，以及手工构建或旧脚本的参考步骤。
+
 For the floor 1e-3 ctx128 milestone build and acceptance procedure, see the
 [UART demo guide](DEMO.md#build-and-run-the-ctx128-milestone).
 

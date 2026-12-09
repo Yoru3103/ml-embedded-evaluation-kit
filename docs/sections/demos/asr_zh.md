@@ -8,7 +8,13 @@ SPDX-License-Identifier: Apache-2.0
 使用当前 INT8 状态 Zipformer、U85-1024、Dedicated SRAM 768 KiB。
 沿用已有模型及数值表现；替换兼容 PTE 后重新构建即可。
 
-## 环境与模型
+## 统一 CLI 使用指南
+
+从 [中文 ASR 用例指南](../../use_cases/asr_zh.md#统一-cli-使用指南)配置模型和 INT8 状态接口。FVP 麦克风或 WAV 使用 `vsi_audio`，板卡文件上传使用 `uart_fpga`。
+
+> 下文保留原 Windows PowerShell 演示和调试步骤供对照。
+
+## 环境与模型（旧脚本参考）
 
 按 [Windows 指南](../windows.md) 准备工具，并下载
 [Zipformer PTE 与输入资料](https://github.com/Yoru3103/ml-embedded-evaluation-kit/releases/download/model-resourse/asr-zh-zipformer-u85-dedicated-768k-int8-inputs.zip)。

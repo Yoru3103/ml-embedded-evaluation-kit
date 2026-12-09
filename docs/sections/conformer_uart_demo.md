@@ -1,5 +1,11 @@
 # Conformer UART file demo (Dedicated SRAM 256 KiB)
 
+## 统一 CLI 使用指南
+
+[英文 ASR 用例指南](../use_cases/asr.md#统一-cli-使用指南)包含 Conformer PTE 的准备步骤、`conformer_uart_fvp` 的 TCP 上传命令和 `conformer_uart_fpga` 的打包配置。
+
+> 下文保留线协议说明与旧 PowerShell、Bash 脚本供对照。
+
 This optional mode keeps the model resident and accepts one WAV upload per
 PowerShell invocation. The default `asr_INPUT_MODE=STATIC` retains the existing
 static-sample inference test. The demo requires MPS4 SSE-320 FPGA or FVP, ExecuTorch,

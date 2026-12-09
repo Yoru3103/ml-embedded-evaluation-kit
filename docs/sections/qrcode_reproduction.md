@@ -3,6 +3,21 @@
 <!-- SPDX-FileCopyrightText: Copyright 2026 Arm Limited and/or its affiliates <open-source-office@arm.com> -->
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 
+## 统一 CLI 入口（推荐）
+
+日常复现 TFLM / PTE、Dedicated / Shared、末端反量化或 QOperator 路径，统一使用根目录 `mlek.py`，配置与常用字段位于 [`configs/usecases/qrcode.toml`](../../configs/usecases/qrcode.toml) 最上方：
+
+```sh
+python mlek.py list qrcode                                       # 查看全部 10 个 qrcode 预设
+python mlek.py all qrcode --variant pte_fvp_dedicated --run      # PTE Dedicated FVP
+python mlek.py all qrcode --variant pte_fvp_dequant --run        # PTE 末端反量化
+python mlek.py all qrcode --variant tflm_fvp_dedicated --run     # TFLM Vela 编译 + FVP
+python mlek.py all qrcode --variant qoperator_fvp --run          # 灰度 QOperator ONNX 路径
+python mlek.py all qrcode --variant pte_fpga_dedicated --package # 打包 FPGA SD 卡镜像
+```
+
+> 下文为历史对比记录与底层手工导出/旧 PowerShell 脚本对照。
+
 ## 当前整合后的部署约定
 
 灰度 QOperator 模型保留 DFL8、OBB、阈值筛选与旋转 NMS，应用最多返回五个检测目标。

@@ -1,6 +1,31 @@
 # Windows camera and Corstone-320 VSI demonstrations
 
-## Native Windows
+## 统一 CLI 快速入口（推荐，Windows / Linux / WSL 通用）
+
+图像分类 (`img_class`)、33 类手势 (`gesture_detection`) 与 COCO 检测 (`coco_detection`) 的 VSI 摄像头与定点图片测速预设均已收口至根目录 `mlek.py`：
+
+- **原生 Windows / 原生 Linux（单命令自动启动本机摄像头服务与 FVP）**：
+  ```sh
+  python mlek.py all gesture_detection --variant vsi_camera --run
+  python mlek.py all gesture_detection --variant vsi_camera_letterbox --run
+  python mlek.py all coco_detection --variant vsi_camera --run
+  python mlek.py all img_class --variant vsi_camera --run
+  ```
+- **WSL + Windows 摄像头（双端启动）**：
+  1. 在 **Windows PowerShell** 启动独立摄像头服务端（自动按用例预设解析端口和裁剪方式）：
+     ```powershell
+     python scripts/vsi/start_windows_camera_server.py --usecase gesture_detection --variant vsi_camera_letterbox --preview
+     ```
+  2. 在 **WSL 终端** 启动 FVP 仿真（自动探测 Windows 网关 IP；若使用 Mirrored 网络，请在 `configs/machine.local.toml` 的 `[machine.wsl]` 下设 `vsi_host = "127.0.0.1"`）：
+     ```sh
+     python mlek.py run gesture_detection --variant vsi_camera_letterbox
+     ```
+
+需要更换模型、标签或输入尺寸时，查看对应 `configs/usecases/<usecase>.toml` 最顶部的常用修改速查卡，将修改项写入同目录 `<usecase>.local.toml` 或使用 `--set`。详细网络与鉴权配置见 [统一 CLI 手册 · WSL 摄像头章节](../../docs/sections/unified_cli.md#wsl--windows-摄像头-vsi-采集)。
+
+> 以下保留原 Windows PowerShell (`build.ps1` / `run-fvp.ps1`) 与手工 WSL 脚本命令作为过渡期基线对照。
+
+## Native Windows（旧脚本参考）
 
 Run the PowerShell commands below from the Windows MLEK checkout. The builds use
 Arm Toolchain for Embedded and Corstone-320 with Ethos-U85-1024 and 384 KiB of

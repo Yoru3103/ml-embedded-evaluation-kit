@@ -1,5 +1,81 @@
 # MiniMind2 Small 部署小结
 
+## 统一 CLI 使用指南
+
+从仓库根目录执行命令。环境与工具路径见 [统一 CLI 手册](../../../../docs/sections/unified_cli.md)，预设来自 [`minimind2_small.toml`](../../../../configs/usecases/minimind2_small.toml)。
+
+### 预设与功能
+
+| 预设 | 框架 | 内存模式 | 目标 | 输入或功能 | 模型来源 |
+| --- | --- | --- | --- | --- | --- |
+| `test_fvp_ctx64`（默认） | ExecuTorch | Dedicated 512 KiB | FVP | 64-token 固定输入回归 | 自备预编译 PTE |
+| `test_fvp_ctx128_int16kv` | ExecuTorch | Dedicated 512 KiB | FVP | 128-token 固定输入回归，INT16 KV | 自备预编译 PTE |
+| `demo_fvp_ctx128` | ExecuTorch | Dedicated 512 KiB | FVP | 128-token TCP UART 对话，INT16 KV | 自备预编译 PTE |
+| `demo_fpga_ctx128` | ExecuTorch | Dedicated 512 KiB | MPS4 FPGA | 128-token 板卡 UART 对话，INT16 KV | 自备预编译 PTE |
+
+### 首次构建和运行
+
+先准备所选预设指定的 PTE 和 `tokenizer_bytes.bin`。`demo_fvp_ctx128` 默认使用 128-token per-node INT16 KV PTE。下文发布包里的 prequant PTE 使用另一份缓存布局，使用该包时同时配置匹配的 `minimind2_small_CACHE_OFFSETS`。
+
+```sh
+python mlek.py all minimind2_small --variant demo_fvp_ctx128 --run
+```
+
+FVP 等待请求时，从第二个终端启动客户端。客户端的 Python 环境需要 `jinja2` 和 `tokenizers`，模型目录需有匹配的 `hf_tokenizer`。输入一条消息，检查是否收到回复。
+
+```sh
+python source/app/use_case/minimind2_small/tools/fvp_console.py --tokenizer resources_downloaded/minimind2_small/hf_tokenizer --port 15660
+```
+
+固定输入测试用 `test_fvp_ctx64` 或 `test_fvp_ctx128_int16kv`。FPGA 对话固件用 `demo_fpga_ctx128 --package`。
+
+### 已有模型和构建环境
+
+已有 PTE 和 tokenizer 时，修改源码后重新构建并运行。保持 PTE 与预设的上下文长度、KV 类型和缓存偏移一致。
+
+```sh
+python mlek.py build minimind2_small --variant demo_fvp_ctx128
+python mlek.py run minimind2_small --variant demo_fvp_ctx128
+```
+
+### 用例参数
+
+默认值以 `demo_fvp_ctx128` 预设为例，其他预设和本机覆盖可用 `show` 查看。
+公共 CLI 选项见 [总入口参数表](../../../../README.md#命令行参数)。表中配置键可用 `--set` 临时覆盖，
+也可按下节写入该用例的 `.local.toml`。
+
+| 参数 | 默认值或来源 | 生效阶段 | 可选值与用途 |
+| --- | --- | --- | --- |
+| `model.source_model` | per-node INT16 KV 128-token PTE，完整路径见 `show` | 模型检查、构建 | 选择与上下文和 KV 缓存布局对应的模型文件。 |
+| `build.cmake_options.minimind2_small_CONTEXT_LENGTH`、`build.cmake_options.minimind2_small_INT16_KV` | `128` token、`true` | 构建 | 当前预设支持 64 或 128 token。固件上下文和 INT16 KV 开关必须匹配 PTE。 |
+| `build.cmake_options.minimind2_small_CACHE_OFFSETS` | 依 PTE 的 KV 张量布局，默认列表见 `show` | 构建 | 以逗号分隔的字节偏移字符串。使用另一份 PTE 时配置该模型的偏移。 |
+| `build.cmake_options.minimind2_small_TOKENIZER_PATH` | `resources_downloaded/minimind2_small/tokenizer_bytes.bin` | 构建 | 固件解码表。主机控制台还需要对应 `hf_tokenizer` 目录。 |
+| `build.cmake_options.minimind2_small_DEMO`、`build.cmake_options.minimind2_small_PROFILE_STAGES` | `true`、`true` | 构建 | 选择交互模式和分阶段计时。固定输入回归使用 `test_fvp_ctx64` 或 `test_fvp_ctx128_int16kv`。 |
+| `run.uart_port` | `demo_fvp_ctx128` TCP `15660` | 运行 | 修改后，FVP 控制台客户端使用相同端口。 |
+
+```sh
+python mlek.py run minimind2_small --variant demo_fvp_ctx128 --set run.uart_port=15661
+```
+
+### 本地配置
+
+新建 `configs/usecases/minimind2_small.local.toml`，粘贴需要覆盖的项。Git 会忽略这个文件，修改只对下方指定的预设生效。
+
+```toml
+[variants.demo_fvp_ctx128.run]
+uart_port = 15661
+```
+
+修改端口后，客户端也传 `--port 15661`。若更换 PTE，可在该预设的 `model` 节设置 `source_model`，并在 `build.cmake_options` 设置与该 PTE 一致的缓存偏移和上下文。
+
+```sh
+python mlek.py show minimind2_small --variant demo_fvp_ctx128
+```
+
+`show` 可核对合并后的配置。路径从仓库根目录解析，也可以填写本机绝对路径。
+
+> 下文保留模型与应用说明，以及手工构建或旧脚本的参考步骤。
+
 MiniMind2 Small 已部署到 MPS4 SSE-320 / Ethos-U85 Z1024。当前 UART demo 使用 128-token 上下文和 512 KiB Dedicated SRAM cache；64-token 版本保留作对照。模型量化和 Vela 编译在 WSL 的 `/home/mokuroo/documents/python/minimind/mlek_minimind2` 完成。Windows 工程负责嵌入 PTE 和构建固件。
 
 | 关键版本 | 验证结果 | 用途 |

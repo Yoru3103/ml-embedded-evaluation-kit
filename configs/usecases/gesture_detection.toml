@@ -2,6 +2,24 @@
 # <open-source-office@arm.com>
 # SPDX-License-Identifier: Apache-2.0
 
+# ============================================================================
+# gesture_detection 常用修改速查
+# 提示：无需整份复制本文件！长期个人修改请新建同目录
+#   configs/usecases/gesture_detection.local.toml  （只写需要修改的节和键即可）
+# 临时修改一次可直接传：--set section.key=value
+#
+# 最常修改字段位置（已置顶在各节最前方）：
+#   [model]               模型源/预编译路径与量化输入 : source_model
+#   [build]               固件模型、输入样本与尺寸   : model_path、input_path、labels_path、image_size、num_classes、resize_mode、use_single_input
+#   [build.cmake_options] 用例专属开关/阈值         : yolov8_detection_CAMERA_INPUT、yolov8_detection_BUTTON_CAPTURE、yolov8_detection_DISPLAY_DOWNSCALE、yolov8_detection_NMS_THRESHOLD、yolov8_detection_MAX_DETECTIONS、yolov8_detection_INPUT_IS_GRAYSCALE
+#   [variants.<名称>]     全部 --variant 预设       : 见本文件下半部分
+#
+# 常用命令：
+#   python mlek.py list gesture_detection                      # 查看全部 --variant 说明
+#   python mlek.py show gesture_detection --variant pte_fvp_dedicated  # 查看全部生效参数
+#   python mlek.py all gesture_detection --run                 # 按默认预设一键跑通
+# ============================================================================
+
 [meta]
 name = "gesture_detection"
 use_case_dir = "yolov8_detection"
@@ -9,17 +27,11 @@ description = "YOLOv8 gesture detection with 10-class and 33-class models"
 category = "vision"
 default_variant = "pte_fvp_dedicated"
 
-[setup]
-environment = "executorch"
-use_default_resources = false
-default_resource_use_case = ""
-additional_npu_configs = []
-extra_requirements = []
-onnx2tf_venv = false
-
 [model]
-mode = "external"
+# --- 常用：模型路径与导出/量化输入 ---
 source_model = "resources_downloaded/gesture_detection/pte_Dedicated_Sram/best.pte"
+# --- 进阶：模型编译与 NPU 参数（通常随 --variant 自动切换） ---
+mode = "external"
 output_dir = ""
 contract_file = ""
 format = "pte"
@@ -32,6 +44,15 @@ extra_args = []
 linux_only = false
 
 [build]
+# --- 常用：固件模型、输入样本与尺寸（model_path 留空时自动沿用 [model]） ---
+model_path = ""
+input_path = "resources/gesture_detection/samples"
+labels_path = "resources/gesture_detection/labels.txt"
+image_size = 320
+num_classes = 10
+resize_mode = "crop"
+use_single_input = true
+# --- 进阶：平台、工具链与硬件参数（通常通过 --variant 切换） ---
 framework = "executorch"
 target_platform = "mps4"
 target_subsystem = "sse-320"
@@ -47,20 +68,13 @@ timing_adapter_enabled = true
 ta_config_file = "scripts/cmake/timing_adapter/ta_config_u85_sys_dram_mid.cmake"
 pmu_group = ""
 activation_buf_sz = "0x00300000"
-use_single_input = true
 interactive_mode = false
 cpu_profile_enabled = true
 display_enabled = true
 semihosting_enabled = false
 vsi_enabled = false
-model_path = ""
-input_path = "resources/gesture_detection/samples"
-labels_path = "resources/gesture_detection/labels.txt"
 build_dir = ""
 from_contract = false
-image_size = 320
-num_classes = 10
-resize_mode = "crop"
 
 [build.windows]
 toolchain = "atfe"
@@ -75,15 +89,17 @@ yolov8_detection_MAX_DETECTIONS = 20
 yolov8_detection_INPUT_IS_GRAYSCALE = false
 
 [run]
+# --- 常用：仿真运行模式、超时与外设端口 ---
 mode = "static"
-fast = false
 headless = false
+fast = false
 timeout_seconds = 0
 vsi_resize_mode = "crop"
-vsi_capture_on_space = false
-button_capture = false
 uart_port = 5000
 audio_source = "mic"
+# --- 进阶：VSI/FVP 细节参数 ---
+vsi_capture_on_space = false
+button_capture = false
 extra_fvp_args = []
 
 [package]
@@ -96,6 +112,18 @@ output_dir = ""
 mode = "none"
 protocol_demo = ""
 baud_rate = 115200
+
+[setup]
+environment = "executorch"
+use_default_resources = false
+default_resource_use_case = ""
+additional_npu_configs = []
+extra_requirements = []
+onnx2tf_venv = false
+
+# ============================================================================
+# 内置预设（--variant <名称>），以下每一项均可直接传给 --variant
+# ============================================================================
 
 [variants.pte_fvp_dedicated]
 description = "10-class ExecuTorch model on FVP"
@@ -254,6 +282,8 @@ vsi_resize_mode = "letterbox"
 
 [variants.fastcache_384k]
 description = "Recompile the 10-class PTE for a 384 KiB Dedicated SRAM cache"
+
+[variants.fastcache_384k.setup]
 
 [variants.fastcache_384k.setup.linux]
 extra_packages = ["ultralytics", "onnx"]

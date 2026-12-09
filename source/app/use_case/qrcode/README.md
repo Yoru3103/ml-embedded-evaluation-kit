@@ -1,5 +1,120 @@
 # Grayscale QR-code use case
 
+## 统一 CLI 使用指南
+
+从仓库根目录执行命令。环境与工具路径见 [统一 CLI 手册](../../../../docs/sections/unified_cli.md)，预设来自 [`qrcode.toml`](../../../../configs/usecases/qrcode.toml)。
+
+### 预设与功能
+
+| 预设 | 框架 | 内存模式 | 目标 | 输入或功能 | 模型来源 |
+| --- | --- | --- | --- | --- | --- |
+| `pte_fvp_dedicated`（默认） | ExecuTorch | Dedicated 384 KiB | FVP | 静态灰度 BMP | 自备权重 → 导出 PTE |
+| `pte_fpga_dedicated` | ExecuTorch | Dedicated 384 KiB | MPS4 FPGA | 静态灰度 BMP | 自备权重 → 导出 PTE |
+| `pte_fvp_shared` | ExecuTorch | Shared | FVP | 静态灰度 BMP，method pool 在 DDR | 自备权重 → 导出 PTE |
+| `pte_fvp_dequant` | ExecuTorch | Dedicated 384 KiB | FVP | 静态灰度 BMP，模型输出 float32 | 自备权重 → 导出 PTE |
+| `tflm_fvp_dedicated` | TFLM | Dedicated 384 KiB | FVP | 静态灰度 BMP | 自备量化 TFLite → Vela TFLite |
+| `tflm_fpga_dedicated` | TFLM | Dedicated 384 KiB | MPS4 FPGA | 静态灰度 BMP | 自备量化 TFLite → Vela TFLite |
+| `tflm_fvp_dequant` | TFLM | Dedicated 384 KiB | FVP | 静态灰度 BMP，模型输出 float32 | 自备预编译 TFLite |
+| `semihost_fvp` | ExecuTorch | Dedicated 384 KiB | FVP | 常驻，接收图片或摄像头画面 | 自备权重 → 导出 PTE |
+| `uart_fpga` | ExecuTorch | Dedicated 384 KiB | MPS4 FPGA | 板卡 UART 接收图片 | 自备权重 → 导出 PTE |
+| `qoperator_fvp` | TFLM | Dedicated 384 KiB | FVP | 静态灰度 BMP，QOperator 模型 | 自备 QOperator ONNX → Vela TFLite |
+
+### 首次构建和运行
+
+从 `best-bifpn.pt` 导出默认 PTE 时，先按 `show` 输出准备权重和校准、验证数据，再在 Linux／WSL 运行：
+
+```sh
+python mlek.py show qrcode --variant pte_fvp_dedicated
+python mlek.py all qrcode --variant pte_fvp_dedicated --run
+```
+
+已有量化 TFLite 源模型时，将其放到 `resources_downloaded/qrcode/tflite/best_int8.tflite`，即可在 Windows 或 Linux／WSL 执行 `python mlek.py all qrcode --variant tflm_fvp_dedicated --run`。FVP 上查看灰度样本和旋转检测框。FPGA 预设使用 `--package`。
+
+常驻模式首次需要为 `semihost_fvp` 准备模型。准备好相同的源权重后，在 Linux／WSL 启动 FVP。FVP 开始等待图片时，从第二个终端发送：
+
+```sh
+python mlek.py all qrcode --variant semihost_fvp --run
+```
+
+第二个终端发送测试图。
+
+```sh
+python mlek.py send qrcode resources/qrcode/smaples/01.bmp --variant semihost_fvp
+```
+
+板卡常驻模式使用 `python mlek.py all qrcode --variant uart_fpga --package`。加载固件后，在 Windows 将下面的 `COM5` 换成实际串口。
+
+```sh
+python mlek.py send qrcode resources/qrcode/smaples/01.bmp --variant uart_fpga --port COM5
+```
+
+### 已有模型和构建环境
+
+同一预设的模型和报告已经生成时，直接构建并运行。默认 PTE 导出报告位于 `build/models/qrcode/pte_fvp_dedicated/export_report.json`。迁移到独立的 Windows checkout 时，复制模型输出目录，保留报告、PTE 和引用文件的相对位置，并在 Windows 为该预设执行 `setup`，再运行下面两条命令。
+
+```sh
+python mlek.py build qrcode --variant pte_fvp_dedicated
+python mlek.py run qrcode --variant pte_fvp_dedicated
+```
+
+只有 PTE 文件时，也可以用下方 `external` 方式登记模型。该方式使用 `compile` 写契约并复用 PTE。
+
+### 用例参数
+
+默认值以 `pte_fvp_dedicated` 预设为例，其他预设和本机覆盖可用 `show` 查看。
+公共 CLI 选项见 [总入口参数表](../../../../README.md#命令行参数)。表中配置键可用 `--set` 临时覆盖，
+也可按下节写入该用例的 `.local.toml`。
+
+| 参数 | 默认值或来源 | 生效阶段 | 可选值与用途 |
+| --- | --- | --- | --- |
+| `model.source_model`、`model.mode` | `resources_downloaded/yolo_QRcode/best-bifpn.pt`、`export_model` | 模型编译 | PT 权重走导出，量化 TFLite 预设走 `vela`，已有目标模型可用 `external` 登记。 |
+| `model.calibration_dir`、`model.validation_dir` | `resources_downloaded/qrcode/calibration_merged/images/` 下的 `calibration`、`validation` | 模型编译 | 导出时使用的校准与验证样本目录。 |
+| `model.image_size`、`model.image_width`、`model.image_height` | 方形边长 `256` 像素，宽和高默认取边长 | 模型编译 | 方形用 `image_size`，矩形分别设置 `image_width` 和 `image_height`。宽高均需为 32 的倍数。 |
+| `build.image_width`、`build.image_height` | 均为 `256` 像素 | 构建、发送 | 固件尺寸和主机发送图像的尺寸应与模型一致。构建读取模型契约内的尺寸，有交互时也需设置这两个字段。 |
+| `model.preprocessing`、`model.output_type` | `mlek-crop`、`int8` | 模型编译 | 导出时预处理可选 `mlek-crop` 或 `letterbox`。`pte_fvp_dequant` 选择 `float32` 输出边界。 |
+| `build.input_path`、`build.labels_path`、`build.resize_mode` | `resources/qrcode/smaples`、`resources/qrcode/labels.txt`、`crop` | 构建 | 静态灰度 BMP、标签及 `crop` 或 `letterbox`。应与模型预处理匹配。 |
+| `build.cmake_options.qrcode_INPUT_MODE` | `STATIC` | 构建 | `STATIC`、`SEMIHOST` 或 `UART`。使用对应预设会一并设置交互通道。 |
+| `build.cmake_options.qrcode_SCORE_THRESHOLD`、`build.cmake_options.qrcode_NMS_THRESHOLD`、`build.cmake_options.qrcode_MAX_DETECTIONS` | `0.25`、`0.45`、`20`（CMake） | 构建 | 置信度、旋转框 NMS IoU 和检测数量上限。 |
+| `--image`、`--port` | FVP 常驻预设默认等待输入，板卡串口需指定 | 运行、发送 | `semihost_fvp` 可提交图片或摄像头帧。`uart_fpga` 通过 Windows COM 端口上传图片。 |
+
+已有符合要求的模型和契约时，可以直接调整后处理阈值。框架、内存模式和 NPU cache 请通过配套预设一同切换。
+
+```sh
+python mlek.py build qrcode --variant pte_fvp_dedicated --set build.cmake_options.qrcode_SCORE_THRESHOLD=0.3
+```
+
+### 本地配置
+
+新建 `configs/usecases/qrcode.local.toml`，粘贴需要覆盖的项。Git 会忽略这个文件，修改只对下方指定的预设生效。
+
+```toml
+[variants.pte_fvp_dedicated.model]
+mode = "external"
+source_model = "resources_downloaded/qrcode/prebuilt/best.pte"
+
+[variants.pte_fvp_dedicated.build]
+input_path = "resources/qrcode/smaples/01.bmp"
+```
+
+将示例路径换成实际的 256 × 256 U85-1024 Dedicated 384 KiB PTE。其他尺寸要在 `model` 和 `build` 两节填写匹配的 `image_width`、`image_height`。只换静态测试图可单独覆盖 `build.input_path`。
+
+新环境使用已有 PTE 时，先准备依赖，然后登记模型、构建并运行。
+
+```sh
+python mlek.py setup qrcode --variant pte_fvp_dedicated
+python mlek.py compile qrcode --variant pte_fvp_dedicated
+python mlek.py build qrcode --variant pte_fvp_dedicated
+python mlek.py run qrcode --variant pte_fvp_dedicated
+```
+
+```sh
+python mlek.py show qrcode --variant pte_fvp_dedicated
+```
+
+`show` 可核对合并后的配置。路径从仓库根目录解析，也可以填写本机绝对路径。
+
+> 下文保留模型与应用说明，以及手工构建或旧脚本的参考步骤。
+
 This use case accepts grayscale QR-code models with dimensions divisible by 32.
 The board input tensor must be NHWC `[1, height, width, 1]`. The generated sample
 array holds `width × height` bytes from each grayscale BMP after the configured
@@ -21,10 +136,9 @@ with `-Dqrcode_MODEL_PATH=/absolute/path/to/model.tflite` or a PTE path when
 building with ExecuTorch. The model must meet the tensor contract above; a
 model from the RGB use case will fail the runtime check. The default locations
 are `resources_downloaded/qrcode/tflm_<memory_mode>/best_int8_vela.tflite`
-and `resources_downloaded/qrcode/pte_<memory_mode>/best.pte`.
-The default resource setup does not install this custom model. An `all` build
-skips this use case when its default model is absent and no model override is
-provided.
+and `resources_downloaded/qrcode/pte_<memory_mode>/best.pte` for these manual builds.
+The default resource setup does not install this custom model. For `mlek.py all
+qrcode`, supply the source or precompiled model required by the selected preset.
 
 `qrcode_FILE_PATH` selects a BMP or sample directory and defaults to
 `resources/qrcode/smaples`. `qrcode_LABELS_FILE` defaults to the checkpoint's
