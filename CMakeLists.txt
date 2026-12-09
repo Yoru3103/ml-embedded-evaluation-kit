@@ -52,6 +52,7 @@ set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/lib)
 set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/lib)
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 
+option(MLEK_INFERENCE_STAGE_PROFILING "Use shared inference stage timing for QRCode and YOLOv8" OFF)
 option(ASR_STAGE_PROFILING "Enable optional wav2letter processing-stage timing" OFF)
 option(ASR_SIMPLE_STAGE_PROFILING "Enable wav2letter six-stage timing" OFF)
 option(ASR_ET_STAGE_PROFILING "Enable Conformer ExecuTorch six-stage timing" OFF)

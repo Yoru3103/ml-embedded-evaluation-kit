@@ -19,6 +19,10 @@
 #include "hal_pmu.h"
 #include "platform_drivers.h"
 
+#if defined(ETHOSU_PMU_GROUP_ALL)
+#    include "hal_log.h"
+#endif
+
 #if defined(ARM_NPU)
 #    include "ethosu_profiler.h"
 #endif
@@ -48,3 +52,21 @@ void hal_pmu_get_counters(pmu_counters* counters)
 
 void hal_pmu_get_cpu_counters(pmu_counters* counters)
 { platform_get_cpu_counters(counters); }
+
+#if defined(ETHOSU_PMU_GROUP_ALL)
+uint32_t hal_pmu_group_count(void)
+{
+    return ethosu_pmu_group_count();
+}
+
+bool hal_pmu_begin_pass(uint32_t pass)
+{
+    const char* name = ethosu_pmu_select_group(pass);
+    if (!name) {
+        return false;
+    }
+    info("PMU_GROUP_BEGIN pass=%" PRIu32 "/%" PRIu32 " group=%s\n",
+         pass + 1, hal_pmu_group_count(), name);
+    return true;
+}
+#endif

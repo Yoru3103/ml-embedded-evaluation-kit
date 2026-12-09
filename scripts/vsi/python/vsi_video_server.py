@@ -64,21 +64,23 @@ MODE_IO_Msk           = 1<<0
 MODE_Input            = 0<<0
 MODE_Output           = 1<<0
 
-class CameraPreview:
-    """Keep the OpenCV window and camera on the main thread."""
+class VideoPreview:
+    """Show the last VSI input and, when available, the live camera."""
 
     WIDTH = 640
     IMAGE_HEIGHT = 320
     HEADER_HEIGHT = 40
 
-    def __init__(self, camera: cv2.VideoCapture, capture_on_space: bool):
+    def __init__(self, camera: cv2.VideoCapture | None, capture_on_space: bool):
         """Prepare the preview and the frame shared with the VSI thread.
 
-        :param camera:            Open camera device.
-        :param capture_on_space:  Wait for Space before satisfying each frame request.
+        :param camera:              Open camera device, or None for still images.
+        :param capture_on_space:    Wait for Space before satisfying each frame request.
         """
         self.camera = camera
         self.capture_on_space = capture_on_space
+        self.panel_height = self.IMAGE_HEIGHT + self.HEADER_HEIGHT
+        self.window_height = self.panel_height * (2 if camera is not None else 1)
         self.condition = Condition()
         self.latest = None
         self.selected = None
@@ -100,24 +102,24 @@ class CameraPreview:
         :param window: Title of the OpenCV window.
         :returns:      Whether to keep the camera running.
         """
-        ok, frame = self.camera.read()
-        if not ok or frame is None:
-            raise RuntimeError("Failed to read from the camera")
+        frame = None
+        if self.camera is not None:
+            ok, frame = self.camera.read()
+            if not ok or frame is None:
+                raise RuntimeError("Failed to read from the camera")
         with self.condition:
             self.latest = frame
             sent = self.sent
 
-        width = self.WIDTH
-        height = self.IMAGE_HEIGHT
-        header = self.HEADER_HEIGHT
-        panel_height = height + header
-        display = np.zeros((panel_height * 2, width, 3), dtype=np.uint8)
-        shutter = "Space to capture" if self.capture_on_space else "FVP KEY0 to capture"
-        prompt = f"Live camera - {shutter} | Q / Esc to quit"
+        display = np.zeros((self.window_height, self.WIDTH, 3), dtype=np.uint8)
+        if frame is not None:
+            shutter = "Space to capture" if self.capture_on_space else "FVP KEY0 to capture"
+            prompt = f"Live camera - {shutter} | Q / Esc to quit"
+            self._draw_panel(display, 0, prompt, frame)
         sent_label = ("Last sent frame - waiting for an FVP request" if sent is None else
                       f"Last sent frame - {sent.shape[1]} x {sent.shape[0]}")
-        self._draw_panel(display, 0, prompt, frame)
-        self._draw_panel(display, panel_height, sent_label, sent)
+        offset = self.panel_height if frame is not None else 0
+        self._draw_panel(display, offset, sent_label, sent)
 
         cv2.imshow(window, display)
         key = cv2.waitKey(1) & 0xFF
@@ -147,7 +149,7 @@ class CameraPreview:
 
         rows, cols = image.shape[:2]
         scale = min(width / cols, height / rows)
-        if offset:
+        if offset or self.camera is None:
             scale = min(scale, 1.0)
         resized_width = max(1, min(width, int(cols * scale)))
         resized_height = max(1, min(height, int(rows * scale)))
@@ -161,7 +163,8 @@ class CameraPreview:
         with self.condition:
             self.closed = True
             self.condition.notify()
-        self.camera.release()
+        if self.camera is not None:
+            self.camera.release()
         cv2.destroyAllWindows()
 
 
@@ -196,6 +199,7 @@ class VideoServer:
                 return pixels.reshape((height, width, 3))
 
             self._resize_input = resize_letterbox_frame
+
         # Server commands
         self.SET_FILENAME     = 1
         self.STREAM_CONFIGURE = 2
@@ -215,7 +219,7 @@ class VideoServer:
         self.listener         = Listener(address, authkey=authkey.encode('utf-8'))
         self.image            = image
         self.camera_index     = camera_index
-        self.preview: CameraPreview | None = None
+        self.preview: VideoPreview | None = None
         self.filename         = ""
         self.mode             = None
         self.active           = False
@@ -593,7 +597,8 @@ def ip(ip):
     except:
         raise argparse.ArgumentTypeError(f"Invalid IP address: {ip}!")
 
-def parse_arguments():
+def parse_arguments() -> argparse.Namespace:
+    """Parse and validate the host video server options."""
     formatter = lambda prog: argparse.HelpFormatter(prog, max_help_position=41)
     parser = argparse.ArgumentParser(formatter_class=formatter, description="VSI Video Server")
 
@@ -609,15 +614,16 @@ def parse_arguments():
                                         type=str, default=default_authkey)
     parser_optional.add_argument("--image", type=Path, help="Serve a still image on capture")
     parser_optional.add_argument("--camera-index", type=int, default=0)
-    parser_optional.add_argument("--preview", action="store_true", help="Show the live camera")
+    parser_optional.add_argument("--resize-mode", choices=("crop", "letterbox"), default="crop",
+                                 help="Frame resizing policy (default: crop)")
+    parser_optional.add_argument("--preview", action="store_true",
+                                 help="Show the last sent frame and the live camera, if used")
     parser_optional.add_argument("--capture-on-space", action="store_true",
                                  help="Wait for Space in the live preview before sending a frame")
-    parser_optional.add_argument("--resize-mode", choices=("crop", "letterbox"), default="crop",
-                                 help="Input framing policy (default: crop)")
 
     args = parser.parse_args()
-    if (args.preview and args.image) or (args.capture_on_space and not args.preview):
-        parser.error("Preview requires a live camera, and --capture-on-space requires --preview")
+    if args.capture_on_space and (not args.preview or args.image is not None):
+        parser.error("--capture-on-space requires a live camera preview")
 
     return args
 
@@ -626,27 +632,27 @@ def main():
     args = parse_arguments()
     preview = None
     server = None
-    window = "VSI camera preview"
+    window = "VSI image preview" if args.image is not None else "VSI camera preview"
     try:
-        if args.preview:
-            camera = cv2.VideoCapture(args.camera_index)
-            preview = CameraPreview(camera, args.capture_on_space)
-            if not camera.isOpened():
-                raise RuntimeError(f"Cannot open camera {args.camera_index}")
-            cv2.namedWindow(window, cv2.WINDOW_NORMAL | cv2.WINDOW_KEEPRATIO)
-            cv2.resizeWindow(
-                window, preview.WIDTH, 2 * (preview.IMAGE_HEIGHT + preview.HEADER_HEIGHT))
-            if not preview.show(window):
-                raise RuntimeError("Camera preview closed before the VSI server started")
-
         try:
-            server = VideoServer(
-                (args.ip, args.port), args.authkey, args.image, args.camera_index, args.resize_mode)
+            server = VideoServer((args.ip, args.port), args.authkey, args.image,
+                                 args.camera_index, args.resize_mode)
         except ImportError as error:
             raise SystemExit(
-                f"{error}. For letterbox, install mlek-tools in the VSI Python environment "
+                f"{error}. Install mlek-tools in the VSI Python environment "
                 "with 'python -m pip install -e scripts/py' from the MLEK root."
             ) from None
+
+        if args.preview:
+            camera = cv2.VideoCapture(args.camera_index) if args.image is None else None
+            preview = VideoPreview(camera, args.capture_on_space)
+            if camera is not None and not camera.isOpened():
+                raise RuntimeError(f"Cannot open camera {args.camera_index}")
+            cv2.namedWindow(window, cv2.WINDOW_NORMAL | cv2.WINDOW_KEEPRATIO)
+            cv2.resizeWindow(window, preview.WIDTH, preview.window_height)
+            if not preview.show(window):
+                raise RuntimeError("Preview closed before the VSI server started")
+
         server.preview = preview
         print(f"VSI video listening {args.ip}:{args.port}", flush=True)
         if preview is None:

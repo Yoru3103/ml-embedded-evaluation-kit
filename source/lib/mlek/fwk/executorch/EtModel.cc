@@ -24,6 +24,9 @@
 #include <cctype>
 #include <cmath>
 #include <cstring>
+#if defined(ET_EVENT_TRACER_ENABLED)
+#    include <executorch/runtime/core/event_tracer.h>
+#endif
 #include <executorch/schema/program_generated.h>
 #include <limits>
 #include <memory>
@@ -47,6 +50,46 @@ namespace arm::app::fwk::et {
 
 /* Internal helper functions for pte models. */
 namespace {
+#if defined(ET_EVENT_TRACER_ENABLED)
+    namespace rt = executorch::runtime;
+
+    // When another use case enables backend tracing, the Arm delegate still
+    // calls the tracer even for models that request no profiling.
+    class EmptyEventTracer final : public rt::EventTracer {
+    public:
+        void create_event_block(const char*) override {}
+        rt::EventTracerEntry start_profiling(const char*, rt::ChainID, rt::DebugHandle) override
+        { return {}; }
+        void end_profiling(rt::EventTracerEntry) override {}
+        rt::EventTracerEntry start_profiling_delegate(const char*, rt::DelegateDebugIntId) override
+        { return {}; }
+        void end_profiling_delegate(rt::EventTracerEntry, const void*, size_t) override {}
+        void log_profiling_delegate(const char*, rt::DelegateDebugIntId, et_timestamp_t,
+                                    et_timestamp_t, const void*, size_t) override {}
+        void track_allocation(rt::AllocatorID, size_t) override {}
+        rt::AllocatorID track_allocator(const char*) override
+        { return 0; }
+        rt::Result<bool> log_evalue(const rt::EValue&, rt::LoggedEValueType) override
+        { return false; }
+        rt::Result<bool> log_intermediate_output_delegate(const char*, rt::DelegateDebugIntId,
+                                                          const executorch::aten::Tensor&) override
+        { return false; }
+        rt::Result<bool> log_intermediate_output_delegate(
+            const char*, rt::DelegateDebugIntId, rt::ArrayRef<executorch::aten::Tensor>) override
+        { return false; }
+        rt::Result<bool> log_intermediate_output_delegate(const char*, rt::DelegateDebugIntId,
+                                                          const int&) override
+        { return false; }
+        rt::Result<bool> log_intermediate_output_delegate(const char*, rt::DelegateDebugIntId,
+                                                          const bool&) override
+        { return false; }
+        rt::Result<bool> log_intermediate_output_delegate(const char*, rt::DelegateDebugIntId,
+                                                          const double&) override
+        { return false; }
+        void set_delegation_intermediate_output_filter(rt::EventTracerFilterBase*) override {}
+    };
+#endif
+
     /**
      * @brief   Return true if a substring exists in the input string.
      * @param[in] str       Input string.
@@ -218,10 +261,18 @@ bool EtModel::Init(iface::MemoryRegion& computeBuffer,
 
     size_t methodMemBeforeMark = this->m_backendData.m_methodAllocPtr->UsedSizeCurrent();
 
+    auto* tracer = this->m_backendData.m_eventTracer;
+#if defined(ET_EVENT_TRACER_ENABLED)
+    if (!tracer) {
+        static EmptyEventTracer emptyTracer;
+        tracer = &emptyTracer;
+    }
+#endif
+
     static auto method =
         this->m_backendData.m_program->get().load_method(this->m_backendData.m_methodName.c_str(),
                                                          this->m_backendData.m_memMgrPtr.get(),
-                                                         this->m_backendData.m_eventTracer);
+                                                         tracer);
 
     if (!method.ok()) {
         info("Loading of method \"%s\" failed with status 0x%" PRIx32 "\n",

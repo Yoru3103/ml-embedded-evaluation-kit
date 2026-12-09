@@ -10,7 +10,11 @@
 #endif
 
 #include "DetectionDrawing.hpp"
-#include "OutputDequantizationProfiler.hpp"
+#if defined(MLEK_INFERENCE_STAGE_PROFILING)
+#    include "InferenceTiming.hpp"
+#else
+#    include "OutputDequantizationProfiler.hpp"
+#endif
 #include "QrCodePreProcessing.hpp"
 #if defined(QRCODE_INPUT_UART)
 #    include "../../../file_demo/include/UartFileInput.hpp"
@@ -169,8 +173,10 @@ namespace {
 bool QrCodeHandler(ApplicationContext& ctx)
 {
     auto& model          = ctx.Get<fwk::iface::Model&>("model");
+#if !defined(MLEK_INFERENCE_STAGE_PROFILING)
     auto& profiler       = ctx.Get<Profiler&>("profiler");
     auto& outputProfiler = ctx.Get<OutputDequantizationProfiler&>("outputProfiler");
+#endif
     const auto& labels   = ctx.Get<const std::vector<std::string>&>("labels");
     if (!model.IsInited() || model.GetNumInputs() != 1 || labels.size() != classCount) {
         printf_err("QR-code model requires one input and 15 labels\n");
@@ -231,6 +237,9 @@ bool QrCodeHandler(ApplicationContext& ctx)
     const uint32_t textCellY = 40 / 15 * 15;
 
 #if defined(QRCODE_INPUT_SEMIHOST) || defined(QRCODE_INPUT_UART)
+#    if defined(ETHOSU_PMU_GROUP_ALL)
+#        error "The Ethos-U85 PMU sweep requires embedded QR-code samples"
+#    endif
 #    if !defined(QRCODE_INPUT_UART)
     uint32_t previous = 0;
     bool havePrevious = false;
@@ -276,9 +285,19 @@ bool QrCodeHandler(ApplicationContext& ctx)
         printf_err("QR-code static sample size mismatch\n");
         return false;
     }
+#    if defined(ETHOSU_PMU_GROUP_ALL)
+    const uint32_t passes = hal_pmu_group_count();
+    const uint32_t sampleCount = get_sample_n_elements();
+    for (uint32_t run = 0; run < sampleCount * passes; ++run) {
+        const uint32_t index = run / passes;
+        if (!hal_pmu_begin_pass(run % passes)) {
+            return false;
+        }
+#    else
     for (uint32_t index = 0; index < get_sample_n_elements(); ++index) {
-#    ifdef INTERACTIVE_MODE
+#        if defined(INTERACTIVE_MODE)
         AwaitUserInput();
+#        endif
 #    endif
         const uint8_t* image = get_sample_data_ptr(index);
         if (image == nullptr) {
@@ -298,6 +317,13 @@ bool QrCodeHandler(ApplicationContext& ctx)
         hal_display_show_text(message.c_str(), message.size(), textX, 40, false);
         hal_display_show_image(image, imageWidth, imageHeight, 1, imageX, imageY, downscale);
 
+#if defined(MLEK_INFERENCE_STAGE_PROFILING)
+        if (!ProfileInferenceStages([&] { return preProcess.DoPreProcess(image, imageBytes); },
+                                    [&] { return model.RunInference(); },
+                                    [&] { return postProcess.DoPostProcess(); })) {
+            return false;
+        }
+#else
         profiler.StartProfiling("PreProcessing", false);
         if (!preProcess.DoPreProcess(image, imageBytes)) {
             profiler.StopProfiling();
@@ -333,12 +359,15 @@ bool QrCodeHandler(ApplicationContext& ctx)
 #endif
         profiler.RecordProfiling(phases[1], phases[2], "Decode", false);
         profiler.RecordProfiling(phases[2], phases[3], "NMS", false);
+#endif
 
         PrintResults(results, labels);
         hal_display_show_box(textCellX, textCellY, screenWidth - textCellX, 15, COLOR_BLACK);
         PresentResults(results, labels, textX, 40);
         DrawDetectionBoxes(results, imageX, imageY, imageWidth, imageHeight, downscale);
+#if !defined(MLEK_INFERENCE_STAGE_PROFILING)
         profiler.PrintProfilingResult();
+#endif
 #if defined(QRCODE_INPUT_SEMIHOST) || defined(QRCODE_INPUT_UART)
         info("QRCODE_RESULT id=%" PRIu32 " count=%zu\n", request, results.size());
 #    if defined(QRCODE_INPUT_UART)

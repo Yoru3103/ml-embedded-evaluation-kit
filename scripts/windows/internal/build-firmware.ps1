@@ -27,7 +27,8 @@ param(
     [ValidateSet('Debug', 'Release', 'RelWithDebInfo', 'MinSizeRel')][string]$BuildType = 'Debug',
     [ValidateRange(0, 1048576)][int]$CacheSizeKiB = 0,
     [string]$TimingAdapterConfig,
-    [ValidateSet('', 'A', 'B', 'B_SRAM0', 'B_SRAM1', 'BW', 'C', 'D', 'LATENCY')][string]$PmuGroup = '',
+    [ValidateSet('', 'A', 'B', 'B_SRAM0', 'B_SRAM1', 'BW', 'C', 'D', 'LATENCY', 'ALL')][string]$PmuGroup = '',
+    [switch]$InferenceStageProfiling,
     [ValidateRange(1, 128)][int]$Jobs = 4,
     [string[]]$CMakeArgs = @()
 )
@@ -140,7 +141,8 @@ try {
     if (-not $BuildDirectory) {
         $BuildDirectory = Get-WindowsFirmwareBuildDirectory -RepoRoot $repoRoot `
             -Framework tflm -Toolchain $Toolchain -Target $Target -UseCase $UseCase `
-            -MemoryMode $MemoryMode -CacheSizeKiB $CacheSizeKiB -BuildType $BuildType -PmuGroup $PmuGroup
+            -MemoryMode $MemoryMode -CacheSizeKiB $CacheSizeKiB -BuildType $BuildType -PmuGroup $PmuGroup `
+            -InferenceStageProfiling:$InferenceStageProfiling
     } elseif (-not [IO.Path]::IsPathRooted($BuildDirectory)) {
         $BuildDirectory = Join-Path $repoRoot $BuildDirectory
     }
@@ -213,7 +215,8 @@ try {
             '-DTA_CONFIG_FILE=ta_config_u85_sys_dram_1024')
     }
     $configureArgs += @(Get-WindowsFirmwareCMakeArgs -BuildType $BuildType `
-        -CacheSizeKiB $CacheSizeKiB -TimingAdapterConfig $TimingAdapterConfig -PmuGroup $PmuGroup)
+        -CacheSizeKiB $CacheSizeKiB -TimingAdapterConfig $TimingAdapterConfig -PmuGroup $PmuGroup `
+        -InferenceStageProfiling:$InferenceStageProfiling)
     $configureArgs += $CMakeArgs
     $infoArgs = @{ BuildDirectory=$BuildDirectory; Framework='tflm'; UseCase=$UseCase;
         CMakeExecutable=$cmakeExe; ConfigureArgs=$configureArgs; ModelPath=$ModelPath; Jobs=$Jobs }

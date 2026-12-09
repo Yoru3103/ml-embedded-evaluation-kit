@@ -54,6 +54,23 @@ camera preview.
 .\scripts\windows\run-fvp.ps1 -Profile Vision -Demo img-class -Mode Camera
 ```
 
+Add `-ResizeMode letterbox` to a VSI run to scale the full camera frame or image
+to the firmware's requested dimensions and pad it with pixel value 114. In the
+preview, **Last sent frame** shows the exact resized and padded image delivered
+to FVP. With `-ImagePath`, the launcher opens a still-image preview unless
+`-Headless` is set. If the firmware waits for KEY0, press it to send the image.
+
+```powershell
+.\scripts\windows\run-fvp.ps1 -Profile Vision -Demo coco -Mode VSI -ResizeMode letterbox `
+    -ImagePath resources/coco_detection/samples/000000058350.jpg
+```
+
+Omit `-ImagePath` to use the camera. The same resize option applies to
+`gesture` and `img-class`. Select it at launch with the existing VSI firmware.
+The default `-ResizeMode crop` keeps centered cropping. On an existing host
+environment without mlek-tools, install it with
+`.\resources_downloaded\windows\env\Scripts\python.exe -m pip install -e scripts/py`.
+
 Use `-CameraIndex` to select a different device or `-VsiPort` to select an
 available port if port 6000 is in use. For an unattended VSI
 inference check, build with `-AutoCapture` and run with

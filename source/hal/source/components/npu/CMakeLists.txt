@@ -53,14 +53,14 @@ endif()
 
 if (ETHOS_U_NPU_ID STREQUAL U85)
     set(ETHOS_U_NPU_PMU_GROUP "A" CACHE STRING
-        "U85 PMU event group: A, B, B_SRAM0, B_SRAM1, BW, C, D, or LATENCY")
+        "U85 PMU event group: A, B, B_SRAM0, B_SRAM1, BW, C, D, LATENCY, or ALL")
     set_property(CACHE ETHOS_U_NPU_PMU_GROUP PROPERTY STRINGS
-        A B B_SRAM0 B_SRAM1 BW C D LATENCY)
+        A B B_SRAM0 B_SRAM1 BW C D LATENCY ALL)
     string(TOUPPER "${ETHOS_U_NPU_PMU_GROUP}" ETHOS_U_NPU_PMU_GROUP_UPPER)
-    set(ETHOS_U_NPU_PMU_VALID_GROUPS A B B_SRAM0 B_SRAM1 BW C D LATENCY)
+    set(ETHOS_U_NPU_PMU_VALID_GROUPS A B B_SRAM0 B_SRAM1 BW C D LATENCY ALL)
     if (NOT ETHOS_U_NPU_PMU_GROUP_UPPER IN_LIST ETHOS_U_NPU_PMU_VALID_GROUPS)
         message(FATAL_ERROR
-            "ETHOS_U_NPU_PMU_GROUP must be A, B, B_SRAM0, B_SRAM1, BW, C, D, or LATENCY; got "
+            "ETHOS_U_NPU_PMU_GROUP must be A, B, B_SRAM0, B_SRAM1, BW, C, D, LATENCY, or ALL; got "
             "${ETHOS_U_NPU_PMU_GROUP}")
     endif()
 
@@ -231,6 +231,9 @@ target_compile_definitions(${ETHOS_U_NPU_COMPONENT}
 if (ETHOS_U_NPU_ID STREQUAL U85)
     target_include_directories(${ETHOS_U_NPU_COMPONENT} PRIVATE
         ${ETHOS_U_NPU_DRIVER_SRC_PATH}/src)
+    if (ETHOS_U_NPU_PMU_GROUP_UPPER STREQUAL "ALL")
+        target_compile_definitions(${ETHOS_U_NPU_COMPONENT} PUBLIC ETHOSU_PMU_GROUP_ALL)
+    endif()
     target_compile_definitions(${ETHOS_U_NPU_COMPONENT}
         PRIVATE
         ${ETHOS_U_NPU_PMU_GROUP_DEFINE}

@@ -87,8 +87,9 @@ try {
     if ($Mode -ne 'Static' -and $Action -in @('Setup', 'All')) {
         . (Join-Path $PSScriptRoot 'windows-venv.ps1')
         $python = Ensure-WindowsVenv -VenvDir (Join-Path $repoRoot 'resources_downloaded/windows/env')
-        & $python -m pip install -r (Join-Path $repoRoot 'scripts/windows/requirements-qrcode-camera.txt')
-        if ($LASTEXITCODE -ne 0) { throw 'Failed to install Windows camera requirements.' }
+        $requirements = Join-Path $repoRoot 'scripts/windows/requirements-qrcode-camera.txt'
+        & $python -m pip install -r $requirements -e (Join-Path $repoRoot 'scripts/py')
+        if ($LASTEXITCODE -ne 0) { throw 'Failed to install Windows vision host requirements.' }
     }
 } finally {
     Pop-Location

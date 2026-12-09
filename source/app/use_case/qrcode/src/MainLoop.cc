@@ -44,33 +44,42 @@ namespace qrcode {
 
 void MainLoop()
 {
+#if !defined(MLEK_INFERENCE_STAGE_PROFILING)
     arm::app::OutputDequantizationProfiler outputProfiler{arm::app::qrcode::GetModelPointer()};
+#endif
     QrCodeModel model;
     arm::app::fwk::iface::MemoryRegion modelMem{arm::app::qrcode::GetModelPointer(),
                                                 arm::app::qrcode::GetModelLen()};
     arm::app::fwk::iface::MemoryRegion computeMem{arm::app::activationBuf,
                                                   sizeof(arm::app::activationBuf)};
-#if defined(MLEK_FWK_TFLM)
-    arm::app::fwk::tflm::TflmBackendData backendData;
-#    if defined(CPU_PROFILE_ENABLED)
-    backendData.m_pProfiler = &outputProfiler;
-#    endif
+#if defined(MLEK_INFERENCE_STAGE_PROFILING)
+    const bool initialized = model.Init(computeMem, modelMem);
 #else
+#    if defined(MLEK_FWK_TFLM)
+    arm::app::fwk::tflm::TflmBackendData backendData;
+#        if defined(CPU_PROFILE_ENABLED)
+    backendData.m_pProfiler = &outputProfiler;
+#        endif
+#    else
     arm::app::fwk::et::EtBackendData backendData;
-#    if defined(CPU_PROFILE_ENABLED)
+#        if defined(CPU_PROFILE_ENABLED)
     backendData.m_eventTracer = &outputProfiler;
+#        endif
 #    endif
+    const bool initialized = model.Init(computeMem, modelMem, &backendData);
 #endif
-    if (!model.Init(computeMem, modelMem, &backendData)) {
+    if (!initialized) {
         printf_err("Failed to initialise QR-code model\n");
         return;
     }
 
     arm::app::ApplicationContext context;
+    context.Set<arm::app::fwk::iface::Model&>("model", model);
+#if !defined(MLEK_INFERENCE_STAGE_PROFILING)
     arm::app::Profiler profiler{"qrcode"};
     context.Set<arm::app::Profiler&>("profiler", profiler);
-    context.Set<arm::app::fwk::iface::Model&>("model", model);
     context.Set<arm::app::OutputDequantizationProfiler&>("outputProfiler", outputProfiler);
+#endif
 
     std::vector<std::string> labels;
     GetLabelsVector(labels);

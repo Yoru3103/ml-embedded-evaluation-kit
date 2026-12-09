@@ -46,7 +46,7 @@ namespace yolov8_detection {
 
 void MainLoop()
 {
-#if YOLOV8_PROFILE_STAGES
+#if YOLOV8_PROFILE_STAGES && !defined(MLEK_INFERENCE_STAGE_PROFILING)
     arm::app::BenchmarkOpProfiler opProfiler{arm::app::ReadBenchmarkCpuCycles};
 #endif
     YoloV8Model model;
@@ -56,11 +56,11 @@ void MainLoop()
     arm::app::fwk::iface::MemoryRegion computeMem{arm::app::activationBuf,
                                                   sizeof(arm::app::activationBuf)};
 
-#if YOLOV8_PROFILE_STAGES && defined(MLEK_FWK_TFLM)
+#if YOLOV8_PROFILE_STAGES && !defined(MLEK_INFERENCE_STAGE_PROFILING) && defined(MLEK_FWK_TFLM)
     arm::app::fwk::tflm::TflmBackendData backendData;
     backendData.m_pProfiler = &opProfiler;
     const bool initialized  = model.Init(computeMem, modelMem, &backendData);
-#elif YOLOV8_PROFILE_STAGES && defined(MLEK_FWK_EXECUTORCH)
+#elif YOLOV8_PROFILE_STAGES && !defined(MLEK_INFERENCE_STAGE_PROFILING) && defined(MLEK_FWK_EXECUTORCH)
     arm::app::fwk::et::EtBackendData backendData;
     backendData.m_eventTracer = &opProfiler;
     const bool initialized    = model.Init(computeMem, modelMem, &backendData);
@@ -73,10 +73,12 @@ void MainLoop()
     }
 
     arm::app::ApplicationContext caseContext;
+#if !defined(MLEK_INFERENCE_STAGE_PROFILING)
     arm::app::Profiler profiler{"yolov8_detection"};
     caseContext.Set<arm::app::Profiler&>("profiler", profiler);
+#endif
     caseContext.Set<arm::app::fwk::iface::Model&>("model", model);
-#if YOLOV8_PROFILE_STAGES
+#if YOLOV8_PROFILE_STAGES && !defined(MLEK_INFERENCE_STAGE_PROFILING)
     caseContext.Set<arm::app::BenchmarkOpProfiler&>("benchmark_op_profiler", opProfiler);
 #endif
 

@@ -6,7 +6,7 @@ function Get-WindowsFirmwareBuildDirectory {
     param(
         [string]$RepoRoot, [string]$Framework, [string]$Toolchain, [string]$Target,
         [string]$UseCase, [string]$MemoryMode, [int]$CacheSizeKiB,
-        [string]$BuildType, [string]$PmuGroup
+        [string]$BuildType, [string]$PmuGroup, [switch]$InferenceStageProfiling
     )
     $memory = if ($MemoryMode) { $MemoryMode.ToLowerInvariant() } else { 'default-memory' }
     $cache = if ($MemoryMode -in @('Shared_Sram', 'Sram_Only')) { 'no-cache' }
@@ -15,12 +15,18 @@ function Get-WindowsFirmwareBuildDirectory {
     $relative = 'build/{0}/{1}/{2}/{3}/{4}/{5}-{6}-{7}' -f `
         $UseCase, $Framework.ToLowerInvariant(), $Toolchain.ToLowerInvariant(), `
         $Target.ToLowerInvariant(), $memory, $cache, $BuildType.ToLowerInvariant(), $pmu
+    if ($InferenceStageProfiling) { $relative += '-stage-timing' }
     return Join-Path $RepoRoot $relative
 }
 
 function Get-WindowsFirmwareCMakeArgs {
-    param([string]$BuildType, [int]$CacheSizeKiB, [string]$TimingAdapterConfig, [string]$PmuGroup)
-    $definitions = @("-DCMAKE_BUILD_TYPE=$BuildType", '-DUSE_SINGLE_INPUT=ON')
+    param(
+        [string]$BuildType, [int]$CacheSizeKiB, [string]$TimingAdapterConfig,
+        [string]$PmuGroup, [switch]$InferenceStageProfiling
+    )
+    $stageTiming = if ($InferenceStageProfiling) { 'ON' } else { 'OFF' }
+    $definitions = @("-DCMAKE_BUILD_TYPE=$BuildType", '-DUSE_SINGLE_INPUT=ON',
+        "-DMLEK_INFERENCE_STAGE_PROFILING=$stageTiming")
     if ($CacheSizeKiB) { $definitions += "-DETHOS_U_NPU_CACHE_SIZE=$($CacheSizeKiB * 1024)" }
     if ($TimingAdapterConfig) { $definitions += "-DTA_CONFIG_FILE=$TimingAdapterConfig" }
     if ($PmuGroup) { $definitions += "-DETHOS_U_NPU_PMU_GROUP=$PmuGroup" }
@@ -40,7 +46,7 @@ function Write-WindowsFirmwareBuildInfo {
         foreach ($line in Get-Content -LiteralPath $cachePath) {
             if ($line -match '^([A-Za-z0-9_]+):[^=]+=(.*)$') {
                 $name, $value = $Matches[1], $Matches[2]
-                if ($name -match '^(CMAKE_BUILD_TYPE|ML_FRAMEWORK|ML_FWK_TMP_MEM_(BASE|SIZE)|FB_BASE|TARGET_PLATFORM|TARGET_SUBSYSTEM|FPGA_PLATFORM_SSE_320|ETHOS_U_NPU_.*|TA_CONFIG_FILE|TA_SRAM_BASE|TA_EXT_BASE|INTERACTIVE_MODE|SEMIHOSTING_ENABLED|CPU_PROFILE_ENABLED|ASR_(ET_|SIMPLE_)?STAGE_PROFILING|UART0_BAUDRATE|USE_SINGLE_INPUT)$' -or
+                if ($name -match '^(CMAKE_BUILD_TYPE|ML_FRAMEWORK|ML_FWK_TMP_MEM_(BASE|SIZE)|FB_BASE|TARGET_PLATFORM|TARGET_SUBSYSTEM|FPGA_PLATFORM_SSE_320|ETHOS_U_NPU_.*|TA_CONFIG_FILE|TA_SRAM_BASE|TA_EXT_BASE|INTERACTIVE_MODE|SEMIHOSTING_ENABLED|CPU_PROFILE_ENABLED|MLEK_INFERENCE_STAGE_PROFILING|ASR_(ET_|SIMPLE_)?STAGE_PROFILING|UART0_BAUDRATE|USE_SINGLE_INPUT)$' -or
                     $name.StartsWith("${UseCase}_")) {
                     $configuration[$name] = $value
                 }

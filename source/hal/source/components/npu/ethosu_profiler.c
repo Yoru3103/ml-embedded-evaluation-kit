@@ -22,20 +22,151 @@
 
 #include <string.h>
 
-#if defined(ETHOSU85) && defined(ETHOSU_PMU_GROUP_LATENCY)
+#if defined(ETHOSU85) && (defined(ETHOSU_PMU_GROUP_LATENCY) || defined(ETHOSU_PMU_GROUP_ALL))
 #include "ethosu_interface.h"
 
 /* The pinned driver exposes the U85 register definitions but has no public
  * latency-channel setter. Keep this adaptation in the NPU HAL component. */
-static void set_latency_channel(struct ethosu_driver* drv)
+static void set_latency_channel(struct ethosu_driver* drv, uint32_t axi, uint32_t channel)
 {
     struct pmcaxi_chan_r cfg = {0};
-    cfg.AXI_SEL = ETHOSU_PMU_AXI_SEL;
-    cfg.CH_SEL = ETHOSU_PMU_CHANNEL;
+    cfg.AXI_SEL = axi;
+    cfg.CH_SEL = channel;
     cfg.BW_CH_SEL_EN = 0;
     drv->dev.reg->PMCAXI_CHAN.word = cfg.word;
 }
 #endif
+
+#if defined(ETHOSU85)
+typedef struct {
+    const char* name;
+    npu_evt_counter events[ETHOSU_USED_PMU_NCOUNTERS];
+    bool latency;
+    uint32_t axi;
+    uint32_t channel;
+} pmu_group;
+
+#define PMU_EVENT(event, unit_text) \
+    { .event_type = ETHOSU_PMU_##event, .name = "NPU " #event, .unit = unit_text }
+#define PMU_GROUP(label, ...) {.name = #label, .events = {__VA_ARGS__}}
+#define PMU_SRAM_EVENTS(port) \
+    PMU_EVENT(NPU_ACTIVE, "cycles"), \
+    PMU_EVENT(port##_RD_DATA_BEAT_RECEIVED, "beats"), \
+    PMU_EVENT(port##_WR_DATA_BEAT_WRITTEN, "beats"), \
+    PMU_EVENT(port##_RD_TRAN_REQ_STALLED, "cycles"), \
+    PMU_EVENT(port##_WR_TRAN_REQ_STALLED, "cycles"), \
+    PMU_EVENT(port##_WR_DATA_BEAT_STALLED, "cycles"), \
+    PMU_EVENT(port##_RD_STALL_LIMIT, "cycles"), \
+    PMU_EVENT(port##_WR_STALL_LIMIT, "cycles")
+#define PMU_LATENCY_GROUP(label, axi_id, channel_id) { \
+    .name = #label, .latency = true, .axi = axi_id, .channel = channel_id, \
+    .events = { \
+        PMU_EVENT(NPU_ACTIVE, "cycles"), \
+        PMU_EVENT(AXI_LATENCY_ANY, "transactions"), \
+        PMU_EVENT(AXI_LATENCY_32, "transactions"), \
+        PMU_EVENT(AXI_LATENCY_64, "transactions"), \
+        PMU_EVENT(AXI_LATENCY_128, "transactions"), \
+        PMU_EVENT(AXI_LATENCY_256, "transactions"), \
+        PMU_EVENT(AXI_LATENCY_512, "transactions"), \
+        PMU_EVENT(AXI_LATENCY_1024, "transactions"), \
+    }, \
+}
+#define PMU_PORT_LATENCY(port, axi_id) \
+    PMU_LATENCY_GROUP(LATENCY_##port##_RD_IFM, axi_id, PMU_AXI_CHANNEL_RD_IFM), \
+    PMU_LATENCY_GROUP(LATENCY_##port##_RD_WEIGHTS, axi_id, PMU_AXI_CHANNEL_RD_WEIGHTS), \
+    PMU_LATENCY_GROUP(LATENCY_##port##_RD_MEM2MEM, axi_id, PMU_AXI_CHANNEL_RD_MEM2MEM), \
+    PMU_LATENCY_GROUP(LATENCY_##port##_RD_IFM_STREAM, axi_id, PMU_AXI_CHANNEL_RD_IFM_STREAM), \
+    PMU_LATENCY_GROUP(LATENCY_##port##_WR_OFM, axi_id, PMU_AXI_CHANNEL_WR_OFM), \
+    PMU_LATENCY_GROUP(LATENCY_##port##_WR_MEM2MEM, axi_id, PMU_AXI_CHANNEL_WR_MEM2MEM)
+
+static const pmu_group s_pmu_groups[] = {
+#if defined(ETHOSU_PMU_GROUP_ALL) || defined(ETHOSU_PMU_GROUP_A)
+    PMU_GROUP(A,
+        PMU_EVENT(NPU_ACTIVE,             "cycles"),
+        PMU_EVENT(MAC_ACTIVE,             "cycles"),
+        PMU_EVENT(MAC_DPU_ACTIVE,         "cycles"),
+        PMU_EVENT(MAC_STALLED_BY_IB,      "cycles"),
+        PMU_EVENT(MAC_STALLED_BY_W,       "cycles"),
+        PMU_EVENT(MAC_STALLED_BY_ACC,     "cycles"),
+        PMU_EVENT(AO_STALLED_BY_OB,       "cycles"),
+        PMU_EVENT(CC_STALLED_ON_BLOCKDEP, "cycles")),
+#endif
+#if defined(ETHOSU_PMU_GROUP_ALL) || defined(ETHOSU_PMU_GROUP_B)
+    PMU_GROUP(B, PMU_SRAM_EVENTS(SRAM)),
+#endif
+#if defined(ETHOSU_PMU_GROUP_ALL) || defined(ETHOSU_PMU_GROUP_B_SRAM0)
+    PMU_GROUP(B_SRAM0, PMU_SRAM_EVENTS(SRAM0)),
+#endif
+#if defined(ETHOSU_PMU_GROUP_ALL) || defined(ETHOSU_PMU_GROUP_B_SRAM1)
+    PMU_GROUP(B_SRAM1, PMU_SRAM_EVENTS(SRAM1)),
+#endif
+#if defined(ETHOSU_PMU_GROUP_ALL) || defined(ETHOSU_PMU_GROUP_BW)
+    /* Read-request stalls exclude read-response latency and write stalls. */
+    PMU_GROUP(BW,
+        PMU_EVENT(NPU_ACTIVE, "cycles"),
+        PMU_EVENT(SRAM_RD_DATA_BEAT_RECEIVED, "beats"),
+        PMU_EVENT(SRAM_WR_DATA_BEAT_WRITTEN, "beats"),
+        PMU_EVENT(EXT_RD_DATA_BEAT_RECEIVED, "beats"),
+        PMU_EVENT(EXT_WR_DATA_BEAT_WRITTEN, "beats"),
+        PMU_EVENT(SRAM_RD_TRAN_REQ_STALLED, "cycles"),
+        PMU_EVENT(EXT_RD_TRAN_REQ_STALLED, "cycles"),
+        PMU_EVENT(AO_STALLED_BY_OB, "cycles")),
+#endif
+#if defined(ETHOSU_PMU_GROUP_ALL) || defined(ETHOSU_PMU_GROUP_C)
+    PMU_GROUP(C,
+        PMU_EVENT(NPU_ACTIVE,                "cycles"),
+        PMU_EVENT(EXT_RD_DATA_BEAT_RECEIVED, "beats"),
+        PMU_EVENT(EXT_WR_DATA_BEAT_WRITTEN,  "beats"),
+        PMU_EVENT(EXT_RD_TRAN_REQ_STALLED,   "cycles"),
+        PMU_EVENT(EXT_WR_TRAN_REQ_STALLED,   "cycles"),
+        PMU_EVENT(EXT_WR_DATA_BEAT_STALLED,  "cycles"),
+        PMU_EVENT(EXT_RD_STALL_LIMIT,        "cycles"),
+        PMU_EVENT(EXT_WR_STALL_LIMIT,        "cycles")),
+#endif
+#if defined(ETHOSU_PMU_GROUP_ALL) || defined(ETHOSU_PMU_GROUP_D)
+    PMU_GROUP(D,
+        PMU_EVENT(NPU_ACTIVE,             "cycles"),
+        PMU_EVENT(SRAM_RD_TRANS_ACCEPTED, "transactions"),
+        PMU_EVENT(SRAM_WR_TRANS_ACCEPTED, "transactions"),
+        PMU_EVENT(EXT_RD_TRANS_ACCEPTED,  "transactions"),
+        PMU_EVENT(EXT_WR_TRANS_ACCEPTED,  "transactions"),
+        PMU_EVENT(SRAM_ENABLED_CYCLES,    "cycles"),
+        PMU_EVENT(EXT_ENABLED_CYCLES,     "cycles"),
+        PMU_EVENT(WD_STALLED,             "cycles")),
+#endif
+#if defined(ETHOSU_PMU_GROUP_ALL)
+    PMU_PORT_LATENCY(SRAM, 0),
+    PMU_PORT_LATENCY(EXT, 1),
+#elif defined(ETHOSU_PMU_GROUP_LATENCY)
+    PMU_LATENCY_GROUP(LATENCY, ETHOSU_PMU_AXI_SEL, ETHOSU_PMU_CHANNEL),
+#endif
+};
+_Static_assert(sizeof(s_pmu_groups) > 0, "An ETHOSU85 PMU group must be selected");
+
+#undef PMU_PORT_LATENCY
+#undef PMU_LATENCY_GROUP
+#undef PMU_SRAM_EVENTS
+#undef PMU_GROUP
+#undef PMU_EVENT
+
+static const pmu_group* s_pmu_group = s_pmu_groups;
+
+#if defined(ETHOSU_PMU_GROUP_ALL)
+uint32_t ethosu_pmu_group_count(void)
+{
+    return sizeof(s_pmu_groups) / sizeof(s_pmu_groups[0]);
+}
+
+const char* ethosu_pmu_select_group(uint32_t index)
+{
+    if (index >= ethosu_pmu_group_count()) {
+        return NULL;
+    }
+    s_pmu_group = &s_pmu_groups[index];
+    return s_pmu_group->name;
+}
+#endif /* defined(ETHOSU_PMU_GROUP_ALL) */
+#endif /* defined(ETHOSU85) */
 
 extern struct ethosu_driver ethosu_drv;    /* Default Arm Ethos-U NPU device driver object */
 static ethosu_pmu_counters s_npu_counters; /* NPU counter local instance */
@@ -118,100 +249,10 @@ void ethosu_pmu_init(void)
     counters->npu_evt_counters[3].name       = "NPU AXI1_RD_DATA_BEAT_RECEIVED";
     counters->npu_evt_counters[3].unit       = unit_beats;
 #elif defined(ETHOSU85)
-#define PMU_EVENT(event, unit_text) \
-    { .event_type = ETHOSU_PMU_##event, .name = "NPU " #event, .unit = unit_text }
-
-#if defined(ETHOSU_PMU_GROUP_A)
-    static const npu_evt_counter events[ETHOSU_USED_PMU_NCOUNTERS] = {
-        PMU_EVENT(NPU_ACTIVE,             "cycles"),
-        PMU_EVENT(MAC_ACTIVE,             "cycles"),
-        PMU_EVENT(MAC_DPU_ACTIVE,         "cycles"),
-        PMU_EVENT(MAC_STALLED_BY_IB,      "cycles"),
-        PMU_EVENT(MAC_STALLED_BY_W,       "cycles"),
-        PMU_EVENT(MAC_STALLED_BY_ACC,     "cycles"),
-        PMU_EVENT(AO_STALLED_BY_OB,       "cycles"),
-        PMU_EVENT(CC_STALLED_ON_BLOCKDEP, "cycles"),
-    };
-#elif defined(ETHOSU_PMU_GROUP_B) || defined(ETHOSU_PMU_GROUP_B_SRAM0) || \
-    defined(ETHOSU_PMU_GROUP_B_SRAM1)
-#if defined(ETHOSU_PMU_GROUP_B_SRAM0)
-#define PMU_SRAM_EVENT(event) PMU_EVENT(SRAM0_##event, "cycles")
-#define PMU_SRAM_BEAT_EVENT(event) PMU_EVENT(SRAM0_##event, "beats")
-#elif defined(ETHOSU_PMU_GROUP_B_SRAM1)
-#define PMU_SRAM_EVENT(event) PMU_EVENT(SRAM1_##event, "cycles")
-#define PMU_SRAM_BEAT_EVENT(event) PMU_EVENT(SRAM1_##event, "beats")
-#else
-#define PMU_SRAM_EVENT(event) PMU_EVENT(SRAM_##event, "cycles")
-#define PMU_SRAM_BEAT_EVENT(event) PMU_EVENT(SRAM_##event, "beats")
-#endif
-    static const npu_evt_counter events[ETHOSU_USED_PMU_NCOUNTERS] = {
-        PMU_EVENT(NPU_ACTIVE,                 "cycles"),
-        PMU_SRAM_BEAT_EVENT(RD_DATA_BEAT_RECEIVED),
-        PMU_SRAM_BEAT_EVENT(WR_DATA_BEAT_WRITTEN),
-        PMU_SRAM_EVENT(RD_TRAN_REQ_STALLED),
-        PMU_SRAM_EVENT(WR_TRAN_REQ_STALLED),
-        PMU_SRAM_EVENT(WR_DATA_BEAT_STALLED),
-        PMU_SRAM_EVENT(RD_STALL_LIMIT),
-        PMU_SRAM_EVENT(WR_STALL_LIMIT),
-    };
-#undef PMU_SRAM_EVENT
-#undef PMU_SRAM_BEAT_EVENT
-#    elif defined(ETHOSU_PMU_GROUP_BW)
-    /* Aggregate beats and read-request stalls across all ports of each path.
-     * Request stalls do not include read-response latency or write stalls. */
-    static const npu_evt_counter events[ETHOSU_USED_PMU_NCOUNTERS] = {
-        PMU_EVENT(NPU_ACTIVE, "cycles"),
-        PMU_EVENT(SRAM_RD_DATA_BEAT_RECEIVED, "beats"),
-        PMU_EVENT(SRAM_WR_DATA_BEAT_WRITTEN, "beats"),
-        PMU_EVENT(EXT_RD_DATA_BEAT_RECEIVED, "beats"),
-        PMU_EVENT(EXT_WR_DATA_BEAT_WRITTEN, "beats"),
-        PMU_EVENT(SRAM_RD_TRAN_REQ_STALLED, "cycles"),
-        PMU_EVENT(EXT_RD_TRAN_REQ_STALLED, "cycles"),
-        PMU_EVENT(AO_STALLED_BY_OB, "cycles"),
-    };
-#elif defined(ETHOSU_PMU_GROUP_C)
-    static const npu_evt_counter events[ETHOSU_USED_PMU_NCOUNTERS] = {
-        PMU_EVENT(NPU_ACTIVE,                "cycles"),
-        PMU_EVENT(EXT_RD_DATA_BEAT_RECEIVED, "beats"),
-        PMU_EVENT(EXT_WR_DATA_BEAT_WRITTEN,  "beats"),
-        PMU_EVENT(EXT_RD_TRAN_REQ_STALLED,   "cycles"),
-        PMU_EVENT(EXT_WR_TRAN_REQ_STALLED,   "cycles"),
-        PMU_EVENT(EXT_WR_DATA_BEAT_STALLED,  "cycles"),
-        PMU_EVENT(EXT_RD_STALL_LIMIT,        "cycles"),
-        PMU_EVENT(EXT_WR_STALL_LIMIT,        "cycles"),
-    };
-#elif defined(ETHOSU_PMU_GROUP_D)
-    static const npu_evt_counter events[ETHOSU_USED_PMU_NCOUNTERS] = {
-        PMU_EVENT(NPU_ACTIVE,             "cycles"),
-        PMU_EVENT(SRAM_RD_TRANS_ACCEPTED, "transactions"),
-        PMU_EVENT(SRAM_WR_TRANS_ACCEPTED, "transactions"),
-        PMU_EVENT(EXT_RD_TRANS_ACCEPTED,  "transactions"),
-        PMU_EVENT(EXT_WR_TRANS_ACCEPTED,  "transactions"),
-        PMU_EVENT(SRAM_ENABLED_CYCLES,    "cycles"),
-        PMU_EVENT(EXT_ENABLED_CYCLES,     "cycles"),
-        PMU_EVENT(WD_STALLED,             "cycles"),
-    };
-#elif defined(ETHOSU_PMU_GROUP_LATENCY)
-    static const npu_evt_counter events[ETHOSU_USED_PMU_NCOUNTERS] = {
-        PMU_EVENT(NPU_ACTIVE,       "cycles"),
-        PMU_EVENT(AXI_LATENCY_ANY,  "transactions"),
-        PMU_EVENT(AXI_LATENCY_32,   "transactions"),
-        PMU_EVENT(AXI_LATENCY_64,   "transactions"),
-        PMU_EVENT(AXI_LATENCY_128,  "transactions"),
-        PMU_EVENT(AXI_LATENCY_256,  "transactions"),
-        PMU_EVENT(AXI_LATENCY_512,  "transactions"),
-        PMU_EVENT(AXI_LATENCY_1024, "transactions"),
-    };
-#else
-    #error "An ETHOSU85 PMU group must be selected"
-#endif
-
     for (i = 0; i < ETHOSU_USED_PMU_NCOUNTERS; ++i) {
-        counters->npu_evt_counters[i] = events[i];
+        counters->npu_evt_counters[i] = s_pmu_group->events[i];
         counters->npu_evt_counters[i].event_mask = 1UL << i;
     }
-
-#undef PMU_EVENT
 #endif /* defined(ETHOSU55) || defined(ETHOSU65) */
 
 #if ETHOSU_DERIVED_NCOUNTERS >= 1
@@ -291,8 +332,10 @@ void ethosu_inference_begin(struct ethosu_driver* drv, void* userArg)
     UNUSED(userArg);
     ethosu_clear_cache_states();
     ETHOSU_PMU_CNTR_Disable(drv, get_event_mask());
-#if defined(ETHOSU85) && defined(ETHOSU_PMU_GROUP_LATENCY)
-    set_latency_channel(drv);
+#if defined(ETHOSU85) && (defined(ETHOSU_PMU_GROUP_LATENCY) || defined(ETHOSU_PMU_GROUP_ALL))
+    if (s_pmu_group->latency) {
+        set_latency_channel(drv, s_pmu_group->axi, s_pmu_group->channel);
+    }
 #endif
     ETHOSU_PMU_CNTR_Enable(drv, get_event_mask());
 }

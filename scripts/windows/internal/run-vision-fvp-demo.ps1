@@ -11,6 +11,7 @@ param(
     [string]$FvpExecutable = $env:FVP_PATH,
     [string]$FvpPythonExtensions,
     [ValidateRange(1024, 65535)][int]$VsiPort = 6000,
+    [ValidateSet('crop', 'letterbox')][string]$ResizeMode = 'crop',
     [switch]$CaptureFromPreview,
     [switch]$Fast,
     [switch]$Headless,
@@ -22,6 +23,9 @@ if ($Mode -eq 'Camera' -and $Demo -ne 'img-class') {
 }
 if ($Mode -eq 'Static' -and $ImagePath) {
     throw 'For Static mode, select the image with -InputPath when building the firmware.'
+}
+if ($Mode -ne 'VSI' -and $PSBoundParameters.ContainsKey('ResizeMode')) {
+    throw '-ResizeMode requires VSI mode.'
 }
 if ($CaptureFromPreview -and ($Mode -ne 'VSI' -or $Headless -or $ImagePath)) {
     throw '-CaptureFromPreview requires VSI mode with a live camera preview.'
@@ -129,9 +133,11 @@ try {
             }
         }
         $hostArguments = @((Join-Path $vsiPath 'vsi_video_server.py'),
-            '--camera-index', "$CameraIndex", '--port', "$VsiPort")
+            '--camera-index', "$CameraIndex", '--port', "$VsiPort", '--resize-mode', $ResizeMode.ToLowerInvariant())
         if ($ImagePath) { $hostArguments += @('--image', (Resolve-VisionPath $ImagePath)) }
-        elseif (-not $Headless) { $hostArguments += '--preview' }
+        if (-not $Headless -and (-not $ImagePath -or $ResizeMode -eq 'letterbox')) {
+            $hostArguments += '--preview'
+        }
         if ($CaptureFromPreview) { $hostArguments += '--capture-on-space' }
         $hostLog = Join-Path $BuildDirectory 'vsi-video.log'
         $quotedHost = $hostArguments | ForEach-Object { '"' + $_ + '"' }

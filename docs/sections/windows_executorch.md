@@ -200,6 +200,54 @@ MAC 数。该选项默认关闭，仅对 PTE 的 U85 MAC 数差异生效；*目�
 在 Z1024 板上测量 512 PTE 时，保持 `ETHOS_U_NPU_CONFIG_ID=Z1024`；
 Release / O3 设置与该开关独立。
 
+## 统一计时与 PMU 轮测
+
+用 `build.ps1 -Profile Firmware -InferenceStageProfiling` 开启统一计时。QRCode 和
+`yolov8_detection`（Gesture-33、COCO）已接入。直接使用 CMake 时设置
+`MLEK_INFERENCE_STAGE_PROFILING=ON` 和 `CPU_PROFILE_ENABLED=ON`。Windows 固件入口默认打开 CPU 计数。
+
+`Preprocess`、`Inference`、`Postprocess` 和 `Total` 都输出 `CPU TOTAL`（周期）与
+`DURATION`（微秒）。`Total` 为三段 CPU 周期之和。`Inference` 还显示 Ethos-U 驱动累计的
+`NPU TOTAL` 和所选组的事件。取图、LCD 绘制和检测结果打印在计时区间之外。
+
+- `-PmuGroup BW` 每张图跑一次，记录 NPU 周期、SRAM／外存读写和带宽相关等待事件。
+- `-PmuGroup ALL` 适用于 U85 的内置静态图像路径。目前 QRCode 和 `yolov8_detection`
+  按 `PMU_GROUP_BEGIN` 连续跑 19 轮。按同名组比较基线与实验固件；其他用例接入时也需自己调度轮次。
+  使用 `qrcode_INPUT_MODE=STATIC`，并关闭 `yolov8_detection_CAMERA_INPUT`。
+
+下例使用已有的 Gesture-33 PTE，在相同的 U85-1024、384 KiB 和 TA 配置下构建 FVP 和 MPS4。
+将模型路径指向要对照的 PTE，每个模型变体使用独立的输出目录。
+
+```powershell
+$gesture = 'resources_downloaded/gesture_detection/exported_33_fulltrain_320'
+$timed = @{
+    Profile = 'Firmware'
+    Framework = 'pte'
+    Toolchain = 'ATFE'
+    UseCase = 'yolov8_detection'
+    ModelPath = "$gesture/pte_Dedicated_Sram/gesture_33.pte"
+    LabelsPath = "$gesture/labels.txt"
+    InputPath = 'resources/gesture_detection/samples/like_fd70802a-a87f-400c-9ccb-583bf1c43b53.jpg'
+    ImageSize = 320
+    NumClasses = 33
+    ActivationBufferSize = '0x00400000'
+    MemoryMode = 'Dedicated_Sram'
+    CacheSizeKiB = 384
+    TimingAdapterConfig = 'ta_config_u85_sys_dram_mid'
+    InferenceStageProfiling = $true
+    BuildType = 'Release'
+    CMakeArgs = @('-DETHOS_U_NPU_TIMING_ADAPTER_ENABLED=ON', '-DINTERACTIVE_MODE=OFF',
+        '-DFVP_VSI_ENABLED=OFF', '-Dyolov8_detection_CAMERA_INPUT=OFF',
+        '-Dyolov8_detection_BOX_COORDINATES=normalized',
+        '-Dyolov8_detection_INFER_LAYOUT_FROM_SHAPE=ON', '-Dyolov8_detection_ET_METHOD_MEMORY_IN_DDR=ON')
+}
+.\scripts\windows\build.ps1 @timed -Target FVP -PmuGroup BW -BuildDirectory 'build/gesture33-stage-timing-fvp'
+.\scripts\windows\run-fvp.ps1 -Profile Firmware -BuildDirectory 'build/gesture33-stage-timing-fvp' -Headless
+.\scripts\windows\build.ps1 @timed -Target FPGA -PmuGroup ALL -BuildDirectory 'build/gesture33-stage-timing-mps4'
+```
+
+新用例接入见 [共享计时 API](../../source/app/profiler/readme.md#shared-inference-stage-timing)，上板镜像见 [部署指南](deployment.md)。
+
 ## Pose 的周期日志与 PMU
 
 Windows 构建脚本和预设默认启用 `CPU_PROFILE_ENABLED=ON`。两种运行时对每张图片分别打印 `Inference`、`Pre-processing`、`Post-processing` 的统计；推理测量包围 `model.RunInference()`，不包括图片显示、预处理、后处理和结果打印。
@@ -222,7 +270,7 @@ U85 的 `ETHOS_U_NPU_PMU_GROUP` 支持 `A`（默认，计算活动/停顿）、`
 两条路径的事件分别对各自所有端口求和，不要再次乘端口数。
 读请求 stall 表示地址请求握手被阻塞，不包含读响应延迟或写阻塞；多端口求和的
 stall 计数不能直接当作总耗时的百分比。该组由共享 HAL 实现，TFLM 也可使用。
-使用 `-CMakeArgs @('-DETHOS_U_NPU_PMU_GROUP=BW')` 选择它。
+使用 `-PmuGroup BW` 选择它。
 对于 128-bit AXI 数据接口，平均读/写带宽为 `beats * 16 * NPU频率 / NPU_TOTAL`，
 单位为字节/秒；应使用实际 NPU 频率。该值描述推理期间的总线流量率，不能作为
 内存峰值能力。启用 TA 时，结果包含 TA 的时延和带宽限制。

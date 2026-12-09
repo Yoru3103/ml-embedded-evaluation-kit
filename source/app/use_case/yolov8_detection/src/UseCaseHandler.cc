@@ -4,7 +4,11 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 #include "UseCaseHandler.hpp"
-#include "BenchmarkProfiler.hpp"
+#if defined(MLEK_INFERENCE_STAGE_PROFILING)
+#    include "InferenceTiming.hpp"
+#else
+#    include "BenchmarkProfiler.hpp"
+#endif
 #include "DetectionDrawing.hpp"
 
 #include "UseCaseCommonUtils.hpp"
@@ -86,7 +90,7 @@ namespace {
     }
 #endif
 
-#if YOLOV8_PROFILE_STAGES
+#if YOLOV8_PROFILE_STAGES && !defined(MLEK_INFERENCE_STAGE_PROFILING)
     bool ReadCpuCycles(const pmu_counters& counters, uint64_t& cycles)
     {
         if (!counters.initialised) {
@@ -255,7 +259,7 @@ namespace {
 
 } /* anonymous namespace */
 
-#if YOLOV8_PROFILE_STAGES
+#if YOLOV8_PROFILE_STAGES && !defined(MLEK_INFERENCE_STAGE_PROFILING)
 uint64_t ReadBenchmarkCpuCycles()
 {
     pmu_counters counters{};
@@ -269,7 +273,9 @@ uint64_t ReadBenchmarkCpuCycles()
 bool YoloV8DetectionHandler(ApplicationContext& ctx)
 {
     auto& model        = ctx.Get<fwk::iface::Model&>("model");
+#if !defined(MLEK_INFERENCE_STAGE_PROFILING)
     auto& profiler     = ctx.Get<Profiler&>("profiler");
+#endif
     const auto& labels = ctx.Get<const std::vector<std::string>&>("labels");
 
     if (!model.IsInited()) {
@@ -397,11 +403,24 @@ bool YoloV8DetectionHandler(ApplicationContext& ctx)
     }
 #endif
 
+#if defined(ETHOSU_PMU_GROUP_ALL)
+#    if YOLOV8_CAMERA_INPUT
+#        error "The Ethos-U85 PMU sweep requires embedded YOLOv8 samples"
+#    endif
+    const uint32_t passes = hal_pmu_group_count();
+    const uint32_t sampleCount = get_sample_n_elements();
+    for (uint32_t run = 0; run < sampleCount * passes; ++run) {
+        const uint32_t index = run / passes;
+        if (!hal_pmu_begin_pass(run % passes)) {
+            return false;
+        }
+#else
     for (uint32_t index = 0; YOLOV8_CAMERA_INPUT || index < get_sample_n_elements(); ++index) {
-#if YOLOV8_BUTTON_CAPTURE
+#    if YOLOV8_BUTTON_CAPTURE
         WaitForDetectionButton();
-#elif defined(INTERACTIVE_MODE)
+#    elif defined(INTERACTIVE_MODE)
         AwaitUserInput();
+#    endif
 #endif
 
 #if YOLOV8_CAMERA_INPUT
@@ -438,6 +457,13 @@ bool YoloV8DetectionHandler(ApplicationContext& ctx)
         hal_display_show_image(
             image, imageWidth, imageHeight, 3, imageStartX, imageStartY, downscale);
 
+#if defined(MLEK_INFERENCE_STAGE_PROFILING)
+        if (!ProfileInferenceStages([&] { return preProcess.DoPreProcess(image, imageBytes); },
+                                    [&] { return model.RunInference(); },
+                                    [&] { return postProcess->DoPostProcess(); })) {
+            return false;
+        }
+#else
 #if YOLOV8_PROFILE_STAGES
         std::array<pmu_counters, 4> stageTimestamps{};
         auto& opProfiler = ctx.Get<BenchmarkOpProfiler&>("benchmark_op_profiler");
@@ -502,6 +528,7 @@ bool YoloV8DetectionHandler(ApplicationContext& ctx)
             printf_err("Post-processing failed\n");
             return false;
         }
+#endif /* MLEK_INFERENCE_STAGE_PROFILING */
 
         PrintResults(results, labels);
 #if YOLOV8_DUMP_RAW_OUTPUTS
@@ -519,7 +546,9 @@ bool YoloV8DetectionHandler(ApplicationContext& ctx)
         }
 #endif
 
+#if !defined(MLEK_INFERENCE_STAGE_PROFILING)
         profiler.PrintProfilingResult();
+#endif
     }
 
     return true;

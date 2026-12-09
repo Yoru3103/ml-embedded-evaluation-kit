@@ -104,11 +104,12 @@ if ($model) { $buildOptions.ModelPath = $model }
 | `-NumClasses` | 省略时不覆盖。显式值 `1–1000` | 设置支持 `<UseCase>_NUM_CLASSES` 的用例的类别数，须和模型及标签匹配。 |
 | `-ActivationBufferSize` | 用例默认值 | 传给 `<UseCase>_ACTIVATION_BUF_SZ`，单位字节，可写 `0x00400000`。 |
 | `-MemoryMode` | TFLM 由 CMake 决定，PTE 默认 `Dedicated_Sram` | TFLM 可选 `Dedicated_Sram`、`Shared_Sram`、`Sram_Only`。PTE 可选前两项。 |
-| `-BuildDirectory` | 按用例、框架、工具链、目标、内存、cache、构建类型和 PMU 自动生成 | 指定独立输出目录，例如 `build/my-fvp`。目录含 `build-info.json` 和 `bin/` 下的 AXF。 |
+| `-BuildDirectory` | 按用例、框架、工具链、目标、内存、cache、构建类型和 PMU 自动生成。统一计时版加 `-stage-timing` 后缀 | 指定独立输出目录，例如 `build/my-fvp`。目录含 `build-info.json` 和 `bin/` 下的 AXF。 |
 | `-BuildType` | `Debug`、`Release`、`RelWithDebInfo`、`MinSizeRel`，默认 `Debug` | 选择编译配置。性能对照时用相同的构建类型。 |
 | `-CacheSizeKiB` | `0–1048576`，默认 `0` 表示沿用 CMake 或用例配置 | `384` 设置固件预留 `393216` 字节。实际可用值受目标 SRAM 布局约束。模型须用对应的 Vela cache 预算编译。 |
 | `-TimingAdapterConfig` | 省略时沿用目标或用例配置 | 选择 TA 参数组，如 `ta_config_u85_sys_dram_mid`。用 `-CMakeArgs '-DETHOS_U_NPU_TIMING_ADAPTER_ENABLED=ON'` 显式开启 TA。参见 [TA 配置目录](../../scripts/cmake/timing_adapter/) 和 [TA 说明](timing_adapters.md)。 |
-| `-PmuGroup` | `A`、`B`、`B_SRAM0`、`B_SRAM1`、`BW`、`C`、`D`、`LATENCY`，省略时沿用用例或 CMake 默认值 | U85 默认 `A`。`BW` 用于带宽，`LATENCY` 用于延迟。各组选项见 [PMU 说明](windows_executorch.md#pose-的周期日志与-pmu)。 |
+| `-PmuGroup` | `A`、`B`、`B_SRAM0`、`B_SRAM1`、`BW`、`C`、`D`、`LATENCY`、`ALL`，省略时沿用用例或 CMake 配置 | U85 默认 `A`。`BW` 一次运行记录 NPU 周期和带宽。`ALL` 在支持轮测的静态输入用例中分 19 轮采集。见 [统一计时与 PMU 轮测](windows_executorch.md#统一计时与-pmu-轮测)。 |
+| `-InferenceStageProfiling` | 关闭 | 启用统一的预处理、推理、后处理和合计。QRCode 和 `yolov8_detection` 已接入，覆盖 Gesture-33 和 COCO。配置会记录在 `build-info.json`。 |
 | `-Jobs` | `4`，范围 `1–128` | 编译并行数。TFLM Setup 也使用此值指定下载并行数。 |
 | `-CMakeArgs` | 空数组 | 传一个或多个 `-DNAME=value`，如 `@('-DINTERACTIVE_MODE=OFF', '-DUSE_SINGLE_INPUT=ON')`。框架、平台、工具链等用命名参数选择。参见 [CMake 构建选项](building.md#build-options)。 |
 
@@ -133,6 +134,45 @@ if ($model) { $buildOptions.ModelPath = $model }
 | `-Jobs` | `4`，范围 `1–128` | 编译并行数。 |
 | `-Target` | `FVP`、`FPGA`，默认 `FVP` | FPGA 须选 `-Mode Static`，使用 TA。 |
 | `-LabelsPath` | 随 Demo 选择 | 覆盖手势标签文本或 COCO YAML。 |
+
+`run-fvp.ps1 -Profile Vision` 在 VSI 模式下接受 `-ResizeMode crop`（默认）或 `-ResizeMode letterbox`。Letterbox 保留完整画面并按模型输入尺寸补边，预览显示发给 FVP 的图像。可搭配 `-ImagePath` 选择文件，或直接使用摄像头。
+
+#### Windows FVP 快速构建与 Letterbox 演示
+
+三个用例均使用 Corstone SSE-320、Ethos-U85 Z1024、`Dedicated_Sram` 和 384 KiB NPU cache。
+构建时加 `-Fast` 会关闭固件的 NPU Timing Adapter，启动时启用 FVP 功能仿真。
+需要采集 NPU 周期和内存时序时，构建和启动都省略 `-Fast`。
+
+| 用例 | `-Demo` | 框架与输入尺寸 | 快速版默认输出目录 |
+| --- | --- | --- | --- |
+| YOLO COCO | `coco` | TFLM，256 × 256 | `build/fvp-coco/vsi-fast` |
+| Gesture-33 | `gesture` | ExecuTorch PTE，320 × 320 | `build/fvp-gesture/vsi-fast` |
+| MobileNetV2 | `img-class` | TFLM，224 × 224 | `build/fvp-img-class/vsi-fast` |
+
+在 Windows 仓库根目录执行对应的构建命令。首次准备环境可追加 `-Action All`。
+COCO 和 Gesture-33 需要预先准备模型，可使用默认路径或在构建时传 `-ModelPath`。
+[默认模型和标签路径](../../scripts/vsi/README.md#native-windows)
+
+```powershell
+.\scripts\windows\build.ps1 -Profile Vision -Demo coco -Target FVP -Mode VSI -Fast
+.\scripts\windows\build.ps1 -Profile Vision -Demo gesture -Target FVP -Mode VSI -Fast
+.\scripts\windows\build.ps1 -Profile Vision -Demo img-class -Target FVP -Mode VSI -Fast
+```
+
+使用 [run-vsi-fast.ps1](../../scripts/windows/run-vsi-fast.ps1) 启动，脚本会选择快速固件并启用 Letterbox。
+Letterbox 在 VSI 主机端对原始输入等比缩放和补边，预览显示送入 FVP 的帧，可以复用已有快速固件。
+一次运行一个用例，看到提示后点击 **KEY0**。省略 `-ImagePath` 时使用摄像头。
+
+```powershell
+.\scripts\windows\run-vsi-fast.ps1 -Demo coco `
+    -ImagePath 'resources/coco_detection/samples/000000058350.jpg'
+.\scripts\windows\run-vsi-fast.ps1 -Demo gesture -CameraIndex 0
+.\scripts\windows\run-vsi-fast.ps1 -Demo img-class `
+    -ImagePath 'resources/img_class/samples/cat.bmp'
+```
+
+构建时若指定了 `-BuildDirectory`，启动时传入同一路径。使用通用启动入口时，
+加 `-Fast -ResizeMode letterbox` 可得到相同配置，`-ResizeMode crop` 可切换到中心裁剪。
 
 ### VisionBenchmark
 

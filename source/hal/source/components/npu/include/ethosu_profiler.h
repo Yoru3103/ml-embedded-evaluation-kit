@@ -77,4 +77,12 @@ void ethosu_pmu_reset_counters(void);
  */
 ethosu_pmu_counters ethosu_get_pmu_counters(void);
 
+#if defined(ETHOSU_PMU_GROUP_ALL)
+/** @brief Return the available event group and latency-channel pass count. */
+uint32_t ethosu_pmu_group_count(void);
+
+/** @brief Select the event group for the next PMU initialisation. */
+const char* ethosu_pmu_select_group(uint32_t index);
+#endif
+
 #endif /* ETHOS_U_PROFILER_H */

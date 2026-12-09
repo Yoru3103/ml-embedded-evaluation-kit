@@ -35,6 +35,15 @@ target_include_directories(profiler PUBLIC include)
 # Profiling API depends on the logging interface and the HAL library.
 target_link_libraries(profiler PRIVATE hal mlek_log)
 
+if (MLEK_INFERENCE_STAGE_PROFILING)
+    if (NOT CPU_PROFILE_ENABLED OR NOT TARGET_PLATFORM MATCHES "^(mps3|mps4)$")
+        message(FATAL_ERROR "MLEK_INFERENCE_STAGE_PROFILING requires Cortex-M cycle timing on MPS3 or MPS4 (CPU_PROFILE_ENABLED=ON)")
+    endif()
+    target_sources(profiler PRIVATE InferenceTiming.cc)
+    target_compile_definitions(profiler PUBLIC MLEK_INFERENCE_STAGE_PROFILING
+        PRIVATE MLEK_PROFILE_CPU_CLOCK=get_${TARGET_PLATFORM}_core_clock)
+endif()
+
 # Display status
 message(STATUS "CMAKE_CURRENT_SOURCE_DIR: " ${CMAKE_CURRENT_SOURCE_DIR})
 message(STATUS "*******************************************************")

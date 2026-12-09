@@ -46,4 +46,12 @@ void hal_pmu_get_counters(pmu_counters* counters);
 /** @brief Read CPU timing counters without accessing the NPU PMU. */
 void hal_pmu_get_cpu_counters(pmu_counters* counters);
 
+#if defined(ETHOSU_PMU_GROUP_ALL)
+/** @brief Return the pass count for an Ethos-U85 PMU sweep. */
+uint32_t hal_pmu_group_count(void);
+
+/** @brief Select and log the event group for the next inference. */
+bool hal_pmu_begin_pass(uint32_t pass);
+#endif
+
 #endif /* HAL_PMU_H */

@@ -286,6 +286,11 @@ The build parameters are:
   set to false, but can be turned on for FPGA targets. The FVP and the CPU core cycle counts are **not** meaningful and
   are not to be used.
 
+- `MLEK_INFERENCE_STAGE_PROFILING` enables the shared stage timing format in use cases that call
+  `ProfileInferenceStages`. It defaults to `OFF` and requires `CPU_PROFILE_ENABLED=ON` on MPS3 or MPS4.
+  See [shared profiler integration](../../source/app/profiler/readme.md#shared-inference-stage-timing) for phase
+  boundaries and PMU group replays.
+
 - `MLEK_LOG_ENABLE`: Enables/disables logging for the whole application. Default is set to `ON`, but if this
   project is wrapped as a dependency, the definitions provided by logging interface could be overridden or disabled
   altogether.
