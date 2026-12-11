@@ -147,7 +147,8 @@ Windows `img_class/et_fvp` 的 `setup` 准备运行环境，预编译 PTE 按 `s
 
 二维码的模型名前缀为 `qrcod`。例如，`qrcod_256x256_int8.tflite` 是量化输入，
 `qrcod_256x256_u85_1024_dedicated_384kib.pte` 是编译产物。
-`setup` 通过[模型清单](../../configs/models/qrcode.toml)指定的提交下载，每个文件校验 SHA-256。
+发布模型集中放在独立仓库的 `models/<usecase>/` 下。每个用例的模型清单固定下载提交与 SHA-256，
+`setup` 按预设下载所需文件。 [模型仓库](https://github.com/Yoru3103/mlek-models) · [二维码模型清单](../../configs/models/qrcode.toml)
 
 ### WSL 编译模型，Windows 构建固件
 

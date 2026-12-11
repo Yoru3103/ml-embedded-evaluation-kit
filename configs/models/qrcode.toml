@@ -2,7 +2,7 @@
 # <open-source-office@arm.com>
 # SPDX-License-Identifier: Apache-2.0
 
-base_url = "https://raw.githubusercontent.com/Yoru3103/ml-embedded-evaluation-kit/bfa2ddc2d5b248aa2b3a475ed1639cd908ce8a15/"
+base_url = "https://raw.githubusercontent.com/Yoru3103/mlek-models/20441a95f9819b2dbef4e933a6dadaad9bc537ae/models/qrcode/"
 
 [[inputs]]
 for_source = "resources_downloaded/qrcode/quantized/qrcod_256x256_int8.pt2"

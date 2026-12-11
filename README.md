@@ -93,11 +93,11 @@ python mlek.py build img_class --variant tflm_fvp --jobs 8 --set build.input_pat
 ### 首次克隆
 
 ```sh
-git clone --single-branch --branch refactor/unified-cli --recurse-submodules https://github.com/Yoru3103/ml-embedded-evaluation-kit.git
+git clone --branch refactor/unified-cli --recurse-submodules https://github.com/Yoru3103/ml-embedded-evaluation-kit.git
 cd ml-embedded-evaluation-kit
 ```
 
-`--single-branch` 只克隆源码分支的历史，避免下载独立模型分支的 Git 对象。二维码模型由 `setup` 按选定预设下载。
+用例模型按选定预设由 `setup` 下载，发布资源集中存放在独立的 [MLEK 模型仓库](https://github.com/Yoru3103/mlek-models)。
 
 ### 本机工具链与 FVP 配置
 
