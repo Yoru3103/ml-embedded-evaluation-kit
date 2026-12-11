@@ -4,6 +4,7 @@
 """Verify setup-to-build handoff for pinned model resources."""
 
 from contextlib import redirect_stderr, redirect_stdout
+from http.client import IncompleteRead
 from io import StringIO
 from pathlib import Path
 import shutil
@@ -11,13 +12,48 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from mlek_cli import cli, contract
+from mlek_cli import cli, contract, model_assets
 from mlek_cli.runtime import write_json
 from mlek_tools.use_case.model_names import compiled_model_name
 
 
 class ModelAssetsTests(unittest.TestCase):
     """Install a pinned bundle in a fresh checkout without network or pip."""
+
+    def test_partial_response_retries(self):
+        """Recover from an interrupted response before installing the artifact."""
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            complete = root / "complete"
+            complete.write_bytes(b"checked model")
+            with patch("mlek_cli.model_assets.download_file",
+                       side_effect=[IncompleteRead(b"part", 3), None]) as transfer:
+                model_assets.fetch("https://example.invalid/model.pte", complete,
+                                   contract.sha256(complete))
+                self.assertEqual(2, transfer.call_count)
+
+    def test_dual_model_contract(self):
+        """Resolve and check the companion ASR network in a combined build."""
+        with TemporaryDirectory() as temp:
+            output = Path(temp)
+            kws, asr = output / "kws.tflite", output / "asr.tflite"
+            for path in (kws, asr):
+                path.write_bytes(path.name.encode())
+            report = output / "compile_contract.json"
+            write_json(report, {"status": "completed", "model_path": kws.name,
+                                "model_sha256": contract.sha256(kws), "asr_model": {
+                                    "path": asr.name, "sha256": contract.sha256(asr),
+                                }})
+            cfg = {"framework": "tflm", "cmake_options": {
+                "kws_asr_LABELS_TXT_FILE_ASR": "asr-labels.txt",
+            }}
+            resolved = contract.load_contract(report, {}, cfg)
+            options = resolved["cmake_options"]
+            self.assertEqual(str(asr.resolve()), options["kws_asr_MODEL_PATH_ASR"])
+            self.assertEqual("asr-labels.txt", options["kws_asr_LABELS_TXT_FILE_ASR"])
+            asr.write_bytes(b"changed")
+            with self.assertRaisesRegex(ValueError, "SHA-256 mismatch"):
+                contract.load_contract(report, {}, cfg)
 
     def test_compiled_model_names(self):
         """Encode geometry, target, memory mode and the applicable cache budget."""

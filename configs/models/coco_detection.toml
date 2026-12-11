@@ -1,0 +1,50 @@
+# SPDX-FileCopyrightText: Copyright 2026 Arm Limited and/or its affiliates
+# <open-source-office@arm.com>
+# SPDX-License-Identifier: Apache-2.0
+
+base_url = "https://raw.githubusercontent.com/Yoru3103/mlek-models/750c6b1bce3abd0de6900360ae5fda2b9df523c7/models/coco_detection/"
+
+[[inputs]]
+for_source = "resources_downloaded/coco_detection/quantized/coco_256x256_int8.tflite"
+file = "quantized/coco_256x256_int8.tflite"
+path = "resources_downloaded/coco_detection/quantized/coco_256x256_int8.tflite"
+sha256 = "f1f1f92cd1fa6f6e33c040c17006037456cf7844936d7b772890954f7f4b1f26"
+
+[precompiled]
+variant = "tflm_fvp_dedicated"
+source = "resources_downloaded/coco_detection/quantized/coco_256x256_int8.tflite"
+
+[precompiled.match.model]
+mode = "vela"
+format = "tflm"
+memory_mode = "Dedicated_Sram"
+accelerator_config = "ethos-u85-1024"
+system_config = "Ethos_U85_SYS_DRAM_Mid_1024"
+arena_cache_size = 393216
+vela_config = "scripts/vela/default_vela.ini"
+extra_args = ["--show-cpu-operations", "--cop-format=COP1"]
+
+[precompiled.match.build]
+framework = "tflm"
+npu_enabled = true
+npu_id = "U85"
+npu_config_id = "Z1024"
+memory_mode = "Dedicated_Sram"
+cache_size_kib = 384
+target_subsystem = "sse-320"
+image_size = 256
+
+[[precompiled.files]]
+file = "default/coco128.yaml"
+path = "coco128.yaml"
+sha256 = "07a083c6edd3098d4c9b7c7e8915c46ccd8dd48c8eb970bfb14d958958392844"
+
+[[precompiled.files]]
+file = "default/tflm_Dedicated_Sram/coco_256x256_u85_1024_dedicated_384kib.tflite"
+path = "tflm_Dedicated_Sram/coco_256x256_u85_1024_dedicated_384kib.tflite"
+sha256 = "65284cbd848e4afe7760d2855b598f24da3a0eca3683657a0e2537739c627e7a"
+
+[[precompiled.files]]
+file = "default/compile_contract.json"
+path = "compile_contract.json"
+sha256 = "500a197d771ca4122ebb608193de308ef28b6a80c13d1c26066e31c44604f001"

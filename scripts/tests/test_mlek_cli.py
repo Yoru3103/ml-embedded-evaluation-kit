@@ -186,7 +186,8 @@ class CliTests(unittest.TestCase):
                                 self.assertIn(f"on {platform}", plan)
                             plan = self.invoke("all", *selection, "--run", "--package", "--dry-run")
                             stages = ["setup", "build", "run", "package"]
-                            if (name, variant) == ("qrcode", "pte_fvp_dedicated"):
+                            if (name, variant) in (("qrcode", "pte_fvp_dedicated"),
+                                                   ("img_class", "tflm_fvp")):
                                 self.assertNotIn("[compile]", plan)
                             else:
                                 stages.insert(1, "compile")
@@ -294,10 +295,12 @@ class CliTests(unittest.TestCase):
         self.assertIn("Run on Linux/WSL: python3 mlek.py compile qrcode", report)
         self.assertIn("export_report.json", report)
 
-        report = self.invoke("build", "qrcode", "--variant", "pte_fvp_dedicated",
+        report = self.invoke("build", "qrcode", "--variant", "pte_fvp_shared",
                              "--platform", "windows", status=1)
         self.assertIn("export_report.json", report)
         self.assertIn("machine.wsl.model_output_root", report)
+        report = self.invoke("build", "qrcode", "--platform", "windows", status=1)
+        self.assertIn("Run mlek.py setup", report)
 
     def test_remote_camera_guidance(self):
         """Provide the correct Windows startup command when a WSL probe cannot connect."""
@@ -412,7 +415,11 @@ class CliTests(unittest.TestCase):
         self.assertNotIn("set_up_default_resources.py", plan)
         self.assertIn("executorch==", plan)
         tflm = self.invoke("setup", "img_class", "--platform", "windows", "--dry-run")
-        self.assertIn("--requirements-file scripts/py/requirements-model.txt", tflm)
+        self.assertIn("mobilenet_v2_1p0_224x224_u85_1024_dedicated_384kib.tflite", tflm)
+        self.assertNotIn("set_up_default_resources.py", tflm)
+        vsi = self.invoke("setup", "img_class", "--variant", "vsi_camera", "--dry-run",
+                          "--platform", "windows")
+        self.assertIn("--requirements-file scripts/py/requirements-model.txt", vsi)
 
     def test_helper_lifetime(self):
         """Reap a companion process after FVP raises or exceeds its deadline."""

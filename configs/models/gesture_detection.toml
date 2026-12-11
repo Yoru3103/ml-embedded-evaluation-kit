@@ -1,0 +1,56 @@
+# SPDX-FileCopyrightText: Copyright 2026 Arm Limited and/or its affiliates
+# <open-source-office@arm.com>
+# SPDX-License-Identifier: Apache-2.0
+
+base_url = "https://raw.githubusercontent.com/Yoru3103/mlek-models/750c6b1bce3abd0de6900360ae5fda2b9df523c7/models/gesture_detection/"
+
+[[inputs]]
+for_source = "resources_downloaded/gesture_detection/pte_Dedicated_Sram/best.pte"
+file = "quantized/gesture_320x320_int8.pt2"
+path = "resources_downloaded/gesture_detection/quantized/gesture_320x320_int8.pt2"
+sha256 = "8e13ce8290305adce540c134074a1bee8134c2d2a4a087c96dbb1ec8ffdf042e"
+
+[[inputs]]
+for_source = "resources_downloaded/gesture_detection/quantized/gesture_320x320_int8.tflite"
+file = "quantized/gesture_320x320_int8.tflite"
+path = "resources_downloaded/gesture_detection/quantized/gesture_320x320_int8.tflite"
+sha256 = "2bf1461620a36112274433ecc700201940729100ce30801ef14906eb1e222d86"
+
+[precompiled]
+variant = "pte_fvp_dedicated"
+source = "resources_downloaded/gesture_detection/pte_Dedicated_Sram/best.pte"
+
+[precompiled.match.model]
+mode = "external"
+format = "pte"
+memory_mode = "Dedicated_Sram"
+accelerator_config = "ethos-u85-1024"
+system_config = "Ethos_U85_SYS_DRAM_Mid_1024"
+arena_cache_size = 393216
+vela_config = "scripts/vela/default_vela.ini"
+extra_args = []
+
+[precompiled.match.build]
+framework = "executorch"
+npu_enabled = true
+npu_id = "U85"
+npu_config_id = "Z1024"
+memory_mode = "Dedicated_Sram"
+cache_size_kib = 384
+target_subsystem = "sse-320"
+image_size = 320
+
+[[precompiled.files]]
+file = "default/labels.txt"
+path = "labels.txt"
+sha256 = "2dc25667a15ea1c1c8107591cafecfdb32b5c2baeceb0266d9e41f1160c4cfbd"
+
+[[precompiled.files]]
+file = "default/pte_Dedicated_Sram/gesture_320x320_u85_1024_dedicated_384kib.pte"
+path = "pte_Dedicated_Sram/gesture_320x320_u85_1024_dedicated_384kib.pte"
+sha256 = "50f12a39c78749b9d9bb83caa7843469719f38359ba55483e528b3a4de7a34ee"
+
+[[precompiled.files]]
+file = "default/compile_contract.json"
+path = "compile_contract.json"
+sha256 = "b19dbdd59a5dd1150bd5d6060661881c0478cb959274fdc0d830140b2fa7f5ce"

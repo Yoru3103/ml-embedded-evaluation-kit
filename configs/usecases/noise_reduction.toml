@@ -120,6 +120,19 @@ onnx2tf_venv = false
 [variants.tflm_fvp_dedicated]
 description = "TFLM on FVP with 256 KiB Dedicated SRAM"
 
+[variants.tflm_fvp_dedicated.setup]
+model_manifest = "configs/models/noise_reduction.toml"
+use_default_resources = false
+
+[variants.tflm_fvp_dedicated.build]
+from_contract = true
+
+[variants.tflm_fvp_dedicated.model]
+source_model = "resources_downloaded/noise_reduction/quantized/rnnoise_42f_state24_48_96_int8.tflite"
+mode = "vela"
+artifact_stem = "rnnoise_42f_state24_48_96"
+extra_args = ["--optimise=Performance", "--cop-format=COP1"]
+
 [variants.tflm_fpga_dedicated]
 description = "TFLM on FPGA with 256 KiB Dedicated SRAM"
 

@@ -8,7 +8,7 @@
 
 | 预设 | 框架 | 内存模式 | 目标 | 输入或功能 | 模型来源 |
 | --- | --- | --- | --- | --- | --- |
-| `tflm_fvp_dedicated`（默认） | TFLM | Dedicated 384 KiB | FVP | 80 类静态图片 | 自备量化 TFLite → Vela TFLite |
+| `tflm_fvp_dedicated`（默认） | TFLM | Dedicated 384 KiB | FVP | 80 类静态图片 | `setup` 下载量化和预编译 TFLite |
 | `tflm_fpga_dedicated` | TFLM | Dedicated 384 KiB | MPS4 FPGA | 80 类静态图片 | 自备量化 TFLite → Vela TFLite |
 | `vsi_camera` | TFLM | Dedicated 384 KiB | FVP | VSI 摄像头，KEY0 拍摄 | 自备量化 TFLite → Vela TFLite |
 | `vsi_camera_fast` | TFLM | Dedicated 384 KiB | FVP | VSI 摄像头，连续采集 | 自备量化 TFLite → Vela TFLite |
@@ -16,7 +16,9 @@
 
 ### 首次构建和运行
 
-TFLM 预设需要自备 alif 的量化源模型，默认位置为 `resources_downloaded/coco_detection/source/best_int8.tflite`。模型来源、SHA-256 和张量规格见下文。统一入口先用 Vela 编译，再构建固件。
+默认预设运行 `python mlek.py setup coco_detection` 后，直接执行 `python mlek.py build coco_detection`。
+量化模型安装到 `resources_downloaded/coco_detection/quantized/coco_256x256_int8.tflite`，可用于重新编译。
+其他 TFLM 预设可从 `show` 查看其量化模型路径。
 
 ```sh
 python mlek.py all coco_detection --variant tflm_fvp_dedicated --run
@@ -43,7 +45,7 @@ python mlek.py run coco_detection --variant tflm_fvp_dedicated
 
 | 参数 | 默认值或来源 | 生效阶段 | 可选值与用途 |
 | --- | --- | --- | --- |
-| `model.source_model` | `resources_downloaded/coco_detection/source/best_int8.tflite` | 模型编译 | TFLM 预设读取量化源模型并执行 Vela，PTE 预设读取已编译模型。 |
+| `model.source_model` | `resources_downloaded/coco_detection/quantized/coco_256x256_int8.tflite` | 模型编译 | 默认 `setup` 下载量化模型，显式运行 `compile` 时 Vela 使用该文件。 |
 | `build.input_path`、`build.image_size` | `resources/coco_detection/samples/000000058350.jpg`、`256` 像素 | 构建 | 静态样本路径和模型输入边长。只换测试图片时保留模型尺寸。 |
 | `build.labels_path`、`build.num_classes` | `resources/coco_detection/coco128.yaml`、`80` | 构建 | 供固件使用的标签文件和类别数。 |
 | `build.resize_mode`、`run.vsi_resize_mode` | TFLM 为 `crop`。PTE 静态预设为 `letterbox` | 构建、运行 | 前者用于静态图，后者用于 VSI 图像。可选 `crop` 或 `letterbox`，应与模型校准方式一致。 |
@@ -93,9 +95,9 @@ Only the YAML's 80 class names are used by firmware generation.
 The original model is copied to
 `resources_downloaded/coco_detection/source/best_int8.tflite` and has SHA256
 `f1f1f92cd1fa6f6e33c040c17006037456cf7844936d7b772890954f7f4b1f26`.
-Model binaries follow the project's downloaded-resource convention and are not
-tracked in Git. The unified CLI reads the file at `model.source_model`. The legacy
-build script can import it using `COCO_MODEL_SOURCE` or `ALIF_ROOT`.
+The default unified CLI downloads this quantized model from the independent model
+repository. The legacy build script uses its original path and can import the model
+using `COCO_MODEL_SOURCE` or `ALIF_ROOT`.
 
 | Setting | Value |
 | --- | --- |

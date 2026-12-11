@@ -3,9 +3,11 @@
 # SPDX-License-Identifier: Apache-2.0
 """Install pinned model resources for the selected use case and preset."""
 
+from http.client import IncompleteRead
 from pathlib import Path
 import ssl
 from tempfile import TemporaryDirectory
+from urllib.error import HTTPError, URLError
 from urllib.parse import urljoin
 
 from mlek_tools.setup.util import download_file
@@ -72,16 +74,35 @@ def download(url: str, path: Path, digest: str, dry: bool, replace_digest: str =
     path.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=path.parent) as work:
         temporary = Path(work) / path.name
-        # Avoid inherited SSLKEYLOGFILE, just as the CLI does for child tools.
-        context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
-        context.load_default_certs()
-        try:
-            download_file(url, temporary, {}, digest, context=context)
-        except RuntimeError as exc:
-            raise ValueError(str(exc)) from exc
+        fetch(url, temporary, digest)
         if path.is_file() and sha256(path) not in (digest, replace_digest):
             raise ValueError(f"Model resource changed during download: {path}")
         temporary.replace(path)
+
+
+def fetch(url: str, path: Path, digest: str):
+    """Fetch a verified model with bounded retries for interrupted transfers.
+
+    :param url:     Pinned download URL.
+    :param path:    Temporary download location.
+    :param digest:  Expected SHA-256.
+    """
+    # Avoid inherited SSLKEYLOGFILE, just as the CLI does for child tools.
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    context.load_default_certs()
+    for attempt in range(1, 4):
+        try:
+            download_file(url, path, {}, digest, context=context)
+        except RuntimeError as exc:
+            raise ValueError(str(exc)) from exc
+        except (IncompleteRead, URLError, TimeoutError, ConnectionError, ssl.SSLEOFError) as exc:
+            if isinstance(exc, HTTPError) and exc.code not in (408, 429, 500, 502, 503, 504):
+                raise
+            if attempt == 3:
+                raise ValueError(f"Download failed for {url}: {exc}") from exc
+            print(f"Retry download {url} after interrupted transfer ({attempt}/2)")
+        else:
+            return
 
 
 def matches_renamed_release(report: Path, fields: dict, files: list[dict]) -> bool:

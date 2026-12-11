@@ -150,6 +150,21 @@ Windows `img_class/et_fvp` 的 `setup` 准备运行环境，预编译 PTE 按 `s
 发布模型集中放在独立仓库的 `models/<usecase>/` 下。每个用例的模型清单固定下载提交与 SHA-256，
 `setup` 按预设下载所需文件。 [模型仓库](https://github.com/Yoru3103/mlek-models) · [二维码模型清单](../../configs/models/qrcode.toml)
 
+### 通过 setup 获取预编译模型
+
+`qrcode`、`ad`、`asr`、`coco_detection`、`gesture_detection`、`img_class`、`inference_runner`、
+`kws`、`kws_asr`、`noise_reduction`、`object_detection` 和 `vww` 的默认预设提供编译产物。
+例如，首次准备图像分类用例后可直接构建固件。
+
+```sh
+python mlek.py setup img_class
+python mlek.py build img_class
+```
+
+量化输入保存在 `resources_downloaded/<usecase>/quantized/`，默认编译产物随契约安装到该预设的
+`model.output_dir`。KWS+ASR 下载关键词模型和语音识别模型，构建时一并校验。其他预设按 `show`
+显示的模型来源准备。 [各用例的固定版本与 SHA-256](../../configs/models)
+
 ### WSL 编译模型，Windows 构建固件
 
 WSL 和 Windows 操作同一份检出时，`build/models/<usecase>/<variant>` 指向同一目录。

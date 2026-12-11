@@ -108,7 +108,7 @@ def download_file(
     for key, value in headers_for_domain:
         request.add_header(key, value)
     try:
-        with opener.open(request) as g:
+        with opener.open(request, timeout=30) as g:
             with open(dest, "b+w") as f:
                 f.write(g.read())
                 logging.info("- Downloaded %s to %s.", url, dest)

@@ -8,6 +8,7 @@ import shlex
 
 from .config import resolve
 from .contract import contract_path, load_contract, planned_artifact, publish, vela_generated_path
+from .model_assets import default_files, manifest
 from .runtime import Command, Context, write_json
 
 LINUX_MODEL_MODES = ("export_model", "hand_pose_pt2e", "asr_zh", "qrcode_qoperator")
@@ -99,13 +100,23 @@ def adapter(model: dict) -> Command:
     return prefix + options(model, mapping)
 
 
-def check_default_model(ctx: Context, artifact: str):
+def check_supplied_model(ctx: Context, artifact: str):
     """Verify the default model and publish its contract when the preset uses one.
 
     :param ctx:         Invocation.
     :param artifact:    Resolved default model path.
     """
     build = ctx.cfg["build"]
+    model = ctx.cfg["model"]
+    if default_files(ctx, manifest(ctx)):
+        report = contract_path(ctx)
+        ctx.require(report, "Run mlek.py setup to install the published model")
+        if not ctx.dry:
+            load_contract(report, model, build)
+        return
+    if model["mode"] == "external":
+        publish(ctx, ctx.root / (model.get("source_model") or artifact))
+        return
     guidance = f"Run mlek.py setup {ctx.cfg['meta']['name']}"
     if ctx.windows and build["framework"] == "executorch":
         guidance = "Provide a compatible precompiled PTE or prepare it on Linux/WSL first"
@@ -127,11 +138,8 @@ def compile_model(ctx: Context):
     if ctx.windows and requires_linux(ctx):
         linux_plan(ctx)
         return
-    if mode == "default_resource":
-        check_default_model(ctx, artifact)
-        return
-    if mode == "external":
-        publish(ctx, ctx.root / (model.get("source_model") or artifact))
+    if mode in ("default_resource", "external"):
+        check_supplied_model(ctx, artifact)
         return
     if mode == "fastcache" and ctx.cfg["meta"]["name"] == "gesture_detection":
         gesture_fastcache(ctx)
@@ -161,18 +169,18 @@ def compile_model(ctx: Context):
 
 
 def publish_compiled(ctx: Context):
-    """Give Vela QR artifacts a deployment-specific name and register the output.
+    """Give configured Vela artifacts a deployment-specific name and register the output.
 
     :param ctx: Invocation.
     """
     path = planned_artifact(ctx)
-    if (ctx.usecase == "qrcode" and ctx.cfg["model"]["mode"] == "vela"
-            and not ctx.cfg["build"].get("model_path")):
+    if ctx.cfg["model"]["mode"] == "vela" and not ctx.cfg["build"].get("model_path"):
         generated = vela_generated_path(ctx)
-        ctx.require(generated, "Inspect Vela compilation output")
-        print(f"Rename {generated} -> {path}")
-        if not ctx.dry:
-            generated.replace(path)
+        if generated != path:
+            ctx.require(generated, "Inspect Vela compilation output")
+            print(f"Rename {generated} -> {path}")
+            if not ctx.dry:
+                generated.replace(path)
     publish(ctx, path)
 
 

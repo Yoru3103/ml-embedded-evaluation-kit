@@ -13,10 +13,10 @@ SPDX-License-Identifier: Apache-2.0
 
 | 预设 | 框架 | 内存模式 | 目标 | 输入或功能 | 模型来源 |
 | --- | --- | --- | --- | --- | --- |
-| `pte_fvp_dedicated`（默认） | ExecuTorch | Dedicated 384 KiB | FVP | 10 类静态图片 | 自备预编译 PTE |
+| `pte_fvp_dedicated`（默认） | ExecuTorch | Dedicated 384 KiB | FVP | 10 类静态图片 | `setup` 下载预编译 PTE |
 | `pte_fpga_dedicated` | ExecuTorch | Dedicated 384 KiB | MPS4 FPGA | 10 类静态图片 | 自备预编译 PTE |
 | `pte_fvp_shared` | ExecuTorch | Shared | FVP | 10 类静态图片，method pool 在 DDR | 自备预编译 PTE |
-| `tflm_fvp_dedicated` | TFLM | Dedicated 384 KiB | FVP | 10 类静态图片 | 自备预编译 TFLite |
+| `tflm_fvp_dedicated` | TFLM | Dedicated 384 KiB | FVP | 10 类静态图片 | `setup` 下载量化 TFLite，再执行 `compile` |
 | `tflm_fpga_dedicated` | TFLM | Dedicated 384 KiB | MPS4 FPGA | 10 类静态图片 | 自备预编译 TFLite |
 | `vsi_camera` | ExecuTorch | Dedicated 384 KiB | FVP | 33 类摄像头，KEY0 拍摄 | 自备预编译 PTE |
 | `vsi_camera_fast` | ExecuTorch | Dedicated 384 KiB | FVP | 33 类摄像头，连续采集 | 自备预编译 PTE |
@@ -25,7 +25,8 @@ SPDX-License-Identifier: Apache-2.0
 
 ### 首次构建和运行
 
-先用 `python mlek.py show gesture_detection --variant pte_fvp_dedicated` 查 `model.source_model`，放入匹配的 10 类预编译 PTE。测试图和标签随仓库提供。运行后查看检测框和类别。
+运行 `python mlek.py setup gesture_detection` 下载 10 类量化 PT2、预编译 PTE 和契约，随后可直接
+`python mlek.py build gesture_detection`。测试图和标签随仓库提供。运行后查看检测框和类别。
 
 ```sh
 python mlek.py all gesture_detection --variant pte_fvp_dedicated --run

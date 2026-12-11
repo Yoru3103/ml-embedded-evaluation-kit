@@ -1,0 +1,45 @@
+# SPDX-FileCopyrightText: Copyright 2026 Arm Limited and/or its affiliates
+# <open-source-office@arm.com>
+# SPDX-License-Identifier: Apache-2.0
+
+base_url = "https://raw.githubusercontent.com/Yoru3103/mlek-models/750c6b1bce3abd0de6900360ae5fda2b9df523c7/models/img_class/"
+
+[[inputs]]
+for_source = "resources_downloaded/img_class/quantized/mobilenet_v2_1p0_224x224_int8.tflite"
+file = "quantized/mobilenet_v2_1p0_224x224_int8.tflite"
+path = "resources_downloaded/img_class/quantized/mobilenet_v2_1p0_224x224_int8.tflite"
+sha256 = "bd8d56b80557a5fca7acf14f61e5339285c02810f7d7afa714b9763fc4b86e95"
+
+[precompiled]
+variant = "tflm_fvp"
+source = "resources_downloaded/img_class/quantized/mobilenet_v2_1p0_224x224_int8.tflite"
+
+[precompiled.match.model]
+mode = "vela"
+format = "tflm"
+memory_mode = "Dedicated_Sram"
+accelerator_config = "ethos-u85-1024"
+system_config = "Ethos_U85_SYS_DRAM_Mid_1024"
+arena_cache_size = 393216
+vela_config = "scripts/vela/default_vela.ini"
+extra_args = ["--optimise=Performance", "--cop-format=COP1"]
+
+[precompiled.match.build]
+framework = "tflm"
+npu_enabled = true
+npu_id = "U85"
+npu_config_id = "Z1024"
+memory_mode = "Dedicated_Sram"
+cache_size_kib = 384
+target_subsystem = "sse-320"
+image_size = 224
+
+[[precompiled.files]]
+file = "default/mobilenet_v2_1p0_224x224_u85_1024_dedicated_384kib.tflite"
+path = "mobilenet_v2_1p0_224x224_u85_1024_dedicated_384kib.tflite"
+sha256 = "984b68aebaf1949ee25f2b27ad17b064e6e30f490d6d40eb96c9917c96eefe3d"
+
+[[precompiled.files]]
+file = "default/compile_contract.json"
+path = "compile_contract.json"
+sha256 = "87d54e78a6990acde8095091101149538780f4d1abb51f730bf2ef7cd5071b0a"

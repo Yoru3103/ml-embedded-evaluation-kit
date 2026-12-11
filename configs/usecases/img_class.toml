@@ -125,6 +125,19 @@ onnx2tf_venv = false
 [variants.tflm_fvp]
 description = "TFLM on Corstone-320 FVP"
 
+[variants.tflm_fvp.setup]
+model_manifest = "configs/models/img_class.toml"
+use_default_resources = false
+
+[variants.tflm_fvp.build]
+from_contract = true
+
+[variants.tflm_fvp.model]
+source_model = "resources_downloaded/img_class/quantized/mobilenet_v2_1p0_224x224_int8.tflite"
+mode = "vela"
+artifact_stem = "mobilenet_v2_1p0_224x224"
+extra_args = ["--optimise=Performance", "--cop-format=COP1"]
+
 [variants.tflm_fpga]
 description = "TFLM on MPS4 FPGA"
 

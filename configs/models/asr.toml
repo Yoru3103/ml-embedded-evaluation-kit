@@ -1,0 +1,44 @@
+# SPDX-FileCopyrightText: Copyright 2026 Arm Limited and/or its affiliates
+# <open-source-office@arm.com>
+# SPDX-License-Identifier: Apache-2.0
+
+base_url = "https://raw.githubusercontent.com/Yoru3103/mlek-models/750c6b1bce3abd0de6900360ae5fda2b9df523c7/models/asr/"
+
+[[inputs]]
+for_source = "resources_downloaded/asr/quantized/wav2letter_pruned_296x39_int8.tflite"
+file = "quantized/wav2letter_pruned_296x39_int8.tflite"
+path = "resources_downloaded/asr/quantized/wav2letter_pruned_296x39_int8.tflite"
+sha256 = "e0814a0e586f2f2881f7fe96e6bc0b8e4cfecc8d64ced56d8f7ca85b9b7ab257"
+
+[precompiled]
+variant = "tflm_fvp_dedicated"
+source = "resources_downloaded/asr/quantized/wav2letter_pruned_296x39_int8.tflite"
+
+[precompiled.match.model]
+mode = "vela"
+format = "tflm"
+memory_mode = "Dedicated_Sram"
+accelerator_config = "ethos-u85-1024"
+system_config = "Ethos_U85_SYS_DRAM_Mid_1024"
+arena_cache_size = 262144
+vela_config = "scripts/vela/default_vela.ini"
+extra_args = ["--optimise=Performance", "--cop-format=COP1"]
+
+[precompiled.match.build]
+framework = "tflm"
+npu_enabled = true
+npu_id = "U85"
+npu_config_id = "Z1024"
+memory_mode = "Dedicated_Sram"
+cache_size_kib = 256
+target_subsystem = "sse-320"
+
+[[precompiled.files]]
+file = "default/wav2letter_pruned_296x39_u85_1024_dedicated_256kib.tflite"
+path = "wav2letter_pruned_296x39_u85_1024_dedicated_256kib.tflite"
+sha256 = "5f9a0aaf365d26aff2bc03a2875f855727a8d92ce61d82f495fbfd57b7f17b42"
+
+[[precompiled.files]]
+file = "default/compile_contract.json"
+path = "compile_contract.json"
+sha256 = "d6ff947af201a0349e2dcda99211395ee2c1d7aba5e13b2f2edee8152d77307d"

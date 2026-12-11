@@ -62,8 +62,7 @@ def planned_artifact(ctx: Context) -> Path:
     if model["mode"] in ("external", "default_resource", "asr_zh"):
         return ctx.root / source
     if model["mode"] == "vela":
-        return (output / qrcode_compile_name(model, ".tflite") if ctx.usecase == "qrcode"
-                else vela_generated_path(ctx))
+        return vela_artifact(ctx)
     group = "pte" if build["framework"] == "executorch" else "tflm"
     name = model.get("artifact_name") or ("best.pte" if group == "pte" else "best_int8_vela.tflite")
     if ctx.usecase == "qrcode" and model["mode"] == "export_model" and source.suffix == ".pt2":
@@ -75,6 +74,21 @@ def planned_artifact(ctx: Context) -> Path:
     fixed = {"hand_pose_pt2e": "hand_pose_u85-1024_ded_256KiB_mixed.pte",
              "pico_face": "pico_face.pte"}
     return output / fixed.get(model["mode"], f"{group}_{build['memory_mode']}/{name}")
+
+
+def vela_artifact(ctx: Context) -> Path:
+    """Resolve the deployment-specific name used for an on-device Vela artifact.
+
+    :param ctx: Invocation.
+    :returns:   Final TFLite path.
+    """
+    model = ctx.cfg["model"]
+    native = vela_generated_path(ctx)
+    if stem := model.get("artifact_stem"):
+        return native.with_name(compiled_model_name(stem, configuration(model), ".tflite"))
+    if ctx.usecase == "qrcode":
+        return native.with_name(qrcode_compile_name(model, ".tflite"))
+    return native
 
 
 def vela_generated_path(ctx: Context) -> Path:
@@ -241,4 +255,26 @@ def load_contract(path: Path, model: dict, build: dict) -> dict:
     digest = record.get("model_sha256") or record.get("sha256")
     if ("model_path" in report or digest) and digest != sha256(artifact):
         raise ValueError(f"Model SHA-256 mismatch: {artifact}")
-    return geometry(report, path) | {"model_path": str(artifact)}
+    fields = geometry(report, path) | {"model_path": str(artifact)}
+    return fields | asr_companion(report, path, build)
+
+
+def asr_companion(report: dict, path: Path, build: dict) -> dict:
+    """Resolve the second checked model in a combined keyword/ASR contract.
+
+    :param report:  Loaded model report containing the optional ASR companion.
+    :param path:    Current report location.
+    :param build:   Firmware settings.
+    :returns:       Updated CMake paths, if a companion was recorded.
+    """
+    if not (record := report.get("asr_model")):
+        return {}
+    previous = report.get("configuration", {}).get("output_dir", "")
+    artifact = artifact_path(record["path"], path, previous).resolve()
+    if not artifact.is_file():
+        raise ValueError(f"Missing ASR companion model {artifact}. Run mlek.py setup")
+    if sha256(artifact) != record["sha256"]:
+        raise ValueError(f"ASR model SHA-256 mismatch: {artifact}")
+    key = "kws_asr_MODEL_PATH_ASR"
+    options = build.get("cmake_options", {})
+    return {"cmake_options": options | {key: options.get(key) or str(artifact)}}

@@ -226,8 +226,8 @@ python mlek.py build img_class --variant tflm_fvp --set build.input_path=resourc
 | QR Code 权重导出和 QOperator ONNX 路线、手部姿态 PT2E、手势 `fastcache_384k`、中文 ASR 重新导出 | 使用 Linux／WSL 生成的模型与契约，再构建 Windows 固件 | 支持相应导出预设 |
 | `img_class/et_fvp` 默认 ExecuTorch PTE 准备 | 使用兼容的预编译 PTE，路径见 `show` | 可通过 `setup` 准备模型 |
 
-二维码默认预设 `pte_fvp_dedicated` 在 `setup` 时下载预编译 PTE，可直接执行 `build` 或使用 `all`。
-修改 NPU 或内存配置时，可从发布的量化 PT2 或 INT8 TFLite 重新编译。详见 [二维码用例说明](source/app/use_case/qrcode/README.md#从量化模型重新编译)。
+已有模型包的用例，默认 `setup` 会下载量化输入、预编译模型及构建报告，随后可直接 `build`。
+`all` 遇到与当前设置匹配的发布包时跳过模型编译。 [预编译模型清单](docs/sections/unified_cli.md#通过-setup-获取预编译模型)
 
 Windows 对 Linux／WSL 专用编译运行 `compile` 时会给出 WSL 命令。用 `all` 时，入口在安装依赖前
 提示交接流程。WSL 与 Windows 使用同一份检出时，共用 `build/models`。使用两份检出时，在 WSL 的

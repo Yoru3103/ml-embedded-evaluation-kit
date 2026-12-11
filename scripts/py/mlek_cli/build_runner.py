@@ -9,6 +9,7 @@ import shutil
 from . import windows_configure
 from .compile_runner import requires_linux
 from .contract import contract_path, load_contract, planned_artifact, sha256
+from .model_assets import default_files, manifest
 from .runtime import Command, Context, write_json
 
 GLOBAL_OPTIONS = {"framework": "ML_FRAMEWORK", "build_type": "CMAKE_BUILD_TYPE",
@@ -100,11 +101,7 @@ def build_firmware(ctx: Context):
     build = ctx.cfg["build"].copy()
     if build.get("from_contract"):
         path = contract_path(ctx)
-        guidance = ("Run the compile stage on Linux/WSL with the same variant. "
-                    "Use the same checkout or set machine.wsl.model_output_root "
-                    "in the WSL checkout to the mounted Windows build/models directory"
-                    if ctx.windows and requires_linux(ctx) else "Run the compile stage first")
-        ctx.require(path, guidance)
+        ctx.require(path, model_guidance(ctx))
         if path.is_file():
             build.update(load_contract(path, ctx.cfg["model"], build))
         elif not build.get("model_path"):
@@ -156,6 +153,21 @@ def build_firmware(ctx: Context):
                           "configure_command": list(map(str, configure)),
                           "build_command": list(map(str, compile_args))})
 
+
+
+def model_guidance(ctx: Context) -> str:
+    """Explain the prerequisite for a missing build contract.
+
+    :param ctx: Invocation.
+    :returns:   How to prepare the selected model.
+    """
+    if default_files(ctx, manifest(ctx)):
+        return "Run mlek.py setup for this use case and variant"
+    if ctx.windows and requires_linux(ctx):
+        return ("Run the compile stage on Linux/WSL with the same variant. "
+                "Use the same checkout or set machine.wsl.model_output_root "
+                "in the WSL checkout to the mounted Windows build/models directory")
+    return "Run the compile stage first"
 
 
 def build_environment(ctx: Context) -> dict[str, str]:
