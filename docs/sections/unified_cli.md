@@ -134,7 +134,8 @@ GCC，直接运行生成的主机程序。
 
 Windows 可原生执行 Vela，例如 `python mlek.py compile coco_detection --variant tflm_fvp_dedicated`。
 统一权重导出（含 PT2E 和 onnx2tf）、QR QOperator、手部姿态 PT2E、手势 `fastcache_384k`
-和 `asr_zh` 重新导出在 Linux／WSL 执行。Windows `all` 会在环境准备前给出交接提示。
+和 `asr_zh` 重新导出在 Linux／WSL 执行。二维码默认 `setup` 会下载固定版本的量化 PT2、预编译 PTE
+和构建报告，接着即可 `build`。`all` 在默认配置下会跳过模型编译。需要自行导出 PTE 时，Windows 会给出 WSL 命令。
 Windows `img_class/et_fvp` 的 `setup` 准备运行环境，预编译 PTE 按 `show` 中的路径放置。
 
 ### WSL 编译模型，Windows 构建固件
@@ -148,15 +149,15 @@ WSL 和 Windows 操作同一份检出时，`build/models/<usecase>/<variant>` �
 model_output_root = "/mnt/d/work/mlek-client/build/models"
 ```
 
-WSL 的 `compile qrcode --variant pte_fvp_dedicated` 会将 PTE、导出报告和标签写入该目录下的
-`qrcode/pte_fvp_dedicated/`。Windows 的 `build` 使用默认模型目录即可，阈值等固件参数可独立修改。
+例如，WSL 的 `compile qrcode --variant pte_fvp_shared` 会将 PTE、导出报告和标签写入该目录下的
+`qrcode/pte_fvp_shared/`。Windows 的 `build` 使用默认模型目录即可，阈值等固件参数可独立修改。
 两份检出的固件仍各自生成到 `build/<usecase>/<variant>`。显式设置的 `model.output_dir`
 优先于共享根目录。模型或标签保存在输出目录之外时，确保 Windows 也能访问这些文件。
 
 ```powershell
 # WSL 模型导出完成后，在 Windows 检出执行
-python mlek.py setup qrcode --variant pte_fvp_dedicated
-python mlek.py build qrcode --variant pte_fvp_dedicated --set build.cmake_options.qrcode_SCORE_THRESHOLD=0.3
+python mlek.py setup qrcode --variant pte_fvp_shared
+python mlek.py build qrcode --variant pte_fvp_shared --set build.cmake_options.qrcode_SCORE_THRESHOLD=0.3
 ```
 
 在 WSL 中准备预设所需的模型、校准文件和工具环境后运行以下示例。
@@ -167,8 +168,8 @@ python3 mlek.py compile hand_pose --variant pte_fvp_dedicated --platform wsl \
   --set model.pt2pte_path=/path/to/pt2pte-toolchain/src model.vela_config=/path/to/vela.ini
 python3 mlek.py setup gesture_detection --variant fastcache_384k --platform wsl
 python3 mlek.py compile gesture_detection --variant fastcache_384k --platform wsl
-python3 mlek.py setup qrcode --variant pte_fvp_dedicated --platform wsl
-python3 mlek.py compile qrcode --variant pte_fvp_dedicated --platform wsl
+python3 mlek.py setup qrcode --variant pte_fvp_shared --platform wsl
+python3 mlek.py compile qrcode --variant pte_fvp_shared --platform wsl
 python3 mlek.py setup asr_zh --variant zh_fvp_dedicated --platform wsl
 python3 mlek.py compile asr_zh --variant zh_fvp_dedicated --platform wsl \
   --set model.mode=asr_zh model.sub_action=prepare model.source_model=/path/to/zipformer

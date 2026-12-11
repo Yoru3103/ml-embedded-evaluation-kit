@@ -6,6 +6,7 @@
 import shutil
 import sys
 
+from . import model_assets
 from .build_runner import build_environment
 from .runtime import Command, Context
 
@@ -109,6 +110,7 @@ def setup(ctx: Context):
     :param ctx: Invocation.
     """
     profile = ctx.cfg["setup"]
+    model_assets.prepare(ctx)
     if ctx.windows:
         ensure_venv(ctx, "tools")
         ctx.run([ctx.python("tools"), ENSURE_REQUIREMENTS, "cmake", "ninja"])

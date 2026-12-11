@@ -40,7 +40,7 @@ def parse_args(argv: list[str] | None = None,
     """
     unified = source_formats != (".onnx",)
     parser = argparse.ArgumentParser(
-        description="Export ONNX or Ultralytics PT to PTE/TFLite and compile with Vela."
+        description="Export ONNX, Ultralytics PT or quantized QR PT2 with Vela."
         if unified else __doc__)
     parser.add_argument("--model", type=Path,
                         required=unified,
@@ -165,9 +165,10 @@ def validate_common_options(args: argparse.Namespace, parser: argparse.ArgumentP
     if getattr(args, "deferred_fp32_box_decode", False) and (
             args.model.suffix.lower() != ".pt" or args.format == "tflite" or uses_pt2_cache):
         parser.error("--deferred-fp32-box-decode requires Detect PT-to-PTE")
-    if not args.vela_config.is_file() or not args.calibration_dir.is_dir():
-        parser.error("Vela configuration and calibration directory must exist")
-    if args.validation_dir is not None and not args.validation_dir.is_dir():
+    calibrated = args.model.suffix.lower() == ".pt2"
+    if not args.vela_config.is_file() or (not calibrated and not args.calibration_dir.is_dir()):
+        parser.error("Vela configuration and any required calibration directory must exist")
+    if not calibrated and args.validation_dir is not None and not args.validation_dir.is_dir():
         parser.error("--validation-dir must name an existing directory")
     if args.reference_tflite is not None and not args.reference_tflite.is_file():
         parser.error("--reference-tflite must name an existing file")
@@ -201,6 +202,10 @@ def validate_source_options(args: argparse.Namespace, parser: argparse.ArgumentP
             args.output_dir = args.model.parent / f"{args.model.stem}_export"
     if not args.model.is_file() or args.model.suffix.lower() not in source_formats:
         parser.error(f"--model must name an existing {source_formats} file")
+    if args.model.suffix.lower() == ".pt2":
+        if args.format != "pte":
+            parser.error("A quantized QR PT2 requires --to pte; use the INT8 TFLite for Vela")
+        return
     try:
         args.tflite_backend = select_tflite_backend(args.model, args.tflite_backend)
     except ValueError as error:

@@ -185,8 +185,12 @@ class CliTests(unittest.TestCase):
                                 self.assertIn(f"[{action}]", plan)
                                 self.assertIn(f"on {platform}", plan)
                             plan = self.invoke("all", *selection, "--run", "--package", "--dry-run")
-                            offsets = [plan.index(f"[{stage}]") for stage in
-                                       ("setup", "compile", "build", "run", "package")]
+                            stages = ["setup", "build", "run", "package"]
+                            if (name, variant) == ("qrcode", "pte_fvp_dedicated"):
+                                self.assertNotIn("[compile]", plan)
+                            else:
+                                stages.insert(1, "compile")
+                            offsets = [plan.index(f"[{stage}]") for stage in stages]
                             self.assertEqual(offsets, sorted(offsets))
         self.assertEqual(before, {p: p.read_bytes() for p in self.root.rglob("*") if p.is_file()})
         self.assertFalse((self.root / "build").exists())
@@ -285,7 +289,7 @@ class CliTests(unittest.TestCase):
     def test_windows_requires_wsl_export(self):
         """Explain the WSL model handoff in Windows all and build diagnostics."""
         with patch.dict(cli.ACTIONS, setup=MagicMock(side_effect=AssertionError("setup ran"))):
-            report = self.invoke("all", "qrcode", "--variant", "pte_fvp_dedicated",
+            report = self.invoke("all", "qrcode", "--variant", "pte_fvp_shared",
                                  "--platform", "windows", "--run", status=1)
         self.assertIn("Run on Linux/WSL: python3 mlek.py compile qrcode", report)
         self.assertIn("export_report.json", report)

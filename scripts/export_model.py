@@ -31,6 +31,8 @@ def run_export(args: argparse.Namespace) -> dict:
     :param args:    Source, target, calibration and compiler options.
     :returns:       Export report with generated artifacts.
     """
+    if args.model.suffix.lower() == ".pt2":
+        return import_module("model_export.qrcode.quantized").run_export(args)
     if args.format in ("both", "tflite"):
         args.tflite_backend = select_tflite_backend(args.model, args.tflite_backend)
     if args.model.suffix.lower() == ".onnx":
@@ -102,7 +104,7 @@ def run_generic_pt_export(args: argparse.Namespace) -> dict:
 
 def main():
     """Select the source adapter and target exporter from one command-line interface."""
-    run_export(parse_args(source_formats=(".onnx", ".pt")))
+    run_export(parse_args(source_formats=(".onnx", ".pt", ".pt2")))
 
 
 if __name__ == "__main__":

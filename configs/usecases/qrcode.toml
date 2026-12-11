@@ -29,7 +29,7 @@ default_variant = "pte_fvp_dedicated"
 
 [model]
 # --- 常用：模型路径与导出/量化输入 ---
-source_model = "resources_downloaded/yolo_QRcode/best-bifpn.pt"
+source_model = "resources_downloaded/qrcode/quantized/quantized.pt2"
 calibration_dir = "resources_downloaded/qrcode/calibration_merged/images/calibration"
 validation_dir = "resources_downloaded/qrcode/calibration_merged/images/validation"
 image_size = 256
@@ -122,6 +122,7 @@ baud_rate = 115200
 
 [setup]
 environment = "executorch"
+model_manifest = "configs/models/qrcode.toml"
 use_default_resources = false
 default_resource_use_case = ""
 additional_npu_configs = []
@@ -178,7 +179,7 @@ extra_packages = []
 [variants.tflm_fvp_dedicated.model]
 mode = "vela"
 format = "tflm"
-source_model = "resources_downloaded/qrcode/tflite/best_int8.tflite"
+source_model = "resources_downloaded/qrcode/quantized/best_int8.tflite"
 extra_args = ["--optimise=Performance", "--cop-format=COP1"]
 
 [variants.tflm_fvp_dedicated.build]
@@ -196,7 +197,7 @@ extra_packages = []
 [variants.tflm_fpga_dedicated.model]
 mode = "vela"
 format = "tflm"
-source_model = "resources_downloaded/qrcode/tflite/best_int8.tflite"
+source_model = "resources_downloaded/qrcode/quantized/best_int8.tflite"
 extra_args = ["--optimise=Performance", "--cop-format=COP1"]
 
 [variants.tflm_fpga_dedicated.build]
@@ -229,6 +230,7 @@ description = "Resident QR image-file demo"
 extra_requirements = ["scripts/windows/requirements-qrcode-camera.txt"]
 
 [variants.semihost_fvp.model]
+source_model = "resources_downloaded/yolo_QRcode/best-bifpn.pt"
 preprocessing = "letterbox"
 
 [variants.semihost_fvp.build]
@@ -249,6 +251,7 @@ protocol_demo = "qrcode"
 description = "Upload image requests over the FPGA UART"
 
 [variants.uart_fpga.model]
+source_model = "resources_downloaded/yolo_QRcode/best-bifpn.pt"
 preprocessing = "letterbox"
 
 [variants.uart_fpga.build]

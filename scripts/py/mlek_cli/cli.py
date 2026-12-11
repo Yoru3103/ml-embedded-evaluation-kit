@@ -11,6 +11,7 @@ import subprocess
 import sys
 
 from . import build_runner, compile_runner, package_runner, run_runner, send_runner, setup_runner
+from .model_assets import default_files, manifest
 from .config import describe_usecase, discover, resolve
 from .env import PLATFORMS, STRIPPED, detect_platform
 from .runtime import Context
@@ -37,7 +38,7 @@ def parser() -> argparse.ArgumentParser:
         "run": "Launch the built firmware in FVP or on the native host",
         "package": "Package an FPGA build for SD card deployment",
         "send": "Send or receive data using a resident firmware demo",
-        "all": "Set up resources, compile the model and build firmware",
+        "all": "Set up resources, compile the model when needed and build firmware",
     }
     listing = sub.add_parser("list", help="List the available use cases and variants")
     listing.add_argument("usecase", nargs="?", help="Show details for one use case")
@@ -138,7 +139,8 @@ def main(argv: list[str] | None = None, root: Path = ROOT) -> int:
             raise ValueError("--jobs must be positive")
         if getattr(args, "timeout", None) is not None and args.timeout < 0:
             raise ValueError("--timeout must be nonnegative")
-        if (args.command == "all" and ctx.windows and not ctx.dry
+        use_precompiled = args.command == "all" and default_files(ctx, manifest(ctx))
+        if (args.command == "all" and ctx.windows and not ctx.dry and not use_precompiled
                 and compile_runner.requires_linux(ctx)):
             compile_runner.linux_plan(ctx)
         print(f"{cfg['meta']['name']} / {cfg['variant']} on {cfg['platform']}\n"
@@ -146,7 +148,7 @@ def main(argv: list[str] | None = None, root: Path = ROOT) -> int:
               f"Clear inherited {', '.join(STRIPPED)}")
         stages = [args.command]
         if args.command == "all":
-            stages = ["setup", "compile", "build"]
+            stages = ["setup", "build"] if use_precompiled else ["setup", "compile", "build"]
             stages.extend(stage for stage in ("run", "package") if getattr(args, stage))
         for stage in stages:
             print(f"\n[{stage}]")

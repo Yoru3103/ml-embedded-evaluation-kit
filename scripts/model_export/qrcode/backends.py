@@ -181,12 +181,31 @@ def compile_quantized_pte(quantized: torch.fx.GraphModule, samples: list[dict],
     :param args:        Compiler, destination and memory options.
     :returns:           Host validation and serialized deployment report.
     """
-    spec = make_compile_spec(args)
-    args.output.parent.mkdir(parents=True, exist_ok=True)
     layout = getattr(args, "io_layout", "nchw")
     results = validate_outputs(lambda inputs: torch_predict(quantized, inputs, layout),
                                samples, False, args.max_score_error, args.min_box_iou)
     example = model_input(torch.from_numpy(samples[0]["input"]), layout)
+    report = lower_quantized_qrcode(quantized, example, metadata, args)
+    report.update(validation=results,
+                  validation_scope=f"{getattr(args, 'reference_source', 'ONNX')} versus host "
+                                   "PT2E; compiled NPU execution untested")
+    save_report(args.output, report)
+    return report
+
+
+def lower_quantized_qrcode(quantized: torch.fx.GraphModule, example: torch.Tensor,
+                           metadata: dict, args: argparse.Namespace) -> dict:
+    """Lower a calibrated graph and verify the serialized deployment interface.
+
+    :param quantized:   Calibrated PT2E graph.
+    :param example:     Input tensor with the model's captured shape and layout.
+    :param metadata:    Original tensor interface.
+    :param args:        Compiler and output options.
+    :returns:           Serialized deployment details.
+    """
+    spec = make_compile_spec(args)
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    layout = getattr(args, "io_layout", "nchw")
     program, qparams = lower_integer_pte(quantized, example,
                                         spec, args.memory_alignment,
                                         getattr(args, "output_type", "int8"))
@@ -197,7 +216,7 @@ def compile_quantized_pte(quantized: torch.fx.GraphModule, samples: list[dict],
     if args.max_planned_memory is not None and sum(buffers) > args.max_planned_memory:
         raise RuntimeError(f"PTE planned memory {sum(buffers)} exceeds the requested budget")
     write_pte(program, args.output, metadata, layout, getattr(args, "output_type", "int8"))
-    report = {"path": str(args.output), "bytes": args.output.stat().st_size,
+    return {"path": str(args.output), "bytes": args.output.stat().st_size,
               "memory_mode": args.memory_mode, "serialized_tensor_layouts": contract,
               "io_layout": layout.upper(),
               "output_type": getattr(args, "output_type", "int8"),
@@ -206,12 +225,7 @@ def compile_quantized_pte(quantized: torch.fx.GraphModule, samples: list[dict],
               "cpu_operator_count": len(plan.operators),
               "cpu_operators": [item.name for item in plan.operators],
               "execution": execution,
-              "io_quantization": qparams,
-              "validation": results,
-              "validation_scope": f"{getattr(args, 'reference_source', 'ONNX')} versus host "
-                                  "PT2E; compiled NPU execution untested"}
-    save_report(args.output, report)
-    return report
+              "io_quantization": qparams}
 
 
 def export_tflite(model: torch.nn.Module, calibration: list[np.ndarray],

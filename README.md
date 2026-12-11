@@ -57,7 +57,7 @@ ml-embedded-evaluation-kit/
 | `run <usecase>` | 启动已构建的 FVP 或 Native 固件，按预设启动 VSI 或 Semihost 辅助服务。 |
 | `package <usecase>` | 为已构建的 FPGA 预设生成 MPS4 SSE-320 SD 卡部署包。 |
 | `send <usecase> <target>` | 通过常驻预设支持的通道提交图片、音频或摄像头图像，也可接收 Pico-face 输出。 |
-| `all <usecase>` | 顺序执行 `setup → compile → build`，可追加 `run` 或 `package`。 |
+| `all <usecase>` | 执行 `setup → compile → build`，匹配发布模型时跳过 `compile`，可追加 `run` 或 `package`。 |
 
 ### 命令行参数
 
@@ -223,6 +223,9 @@ python mlek.py build img_class --variant tflm_fvp --set build.input_path=resourc
 | 对量化 `.tflite` 执行 Vela，例如 `coco_detection/tflm_fvp_dedicated`、`qrcode/tflm_fvp_dedicated` | 支持 | 支持 |
 | QR Code 权重导出和 QOperator ONNX 路线、手部姿态 PT2E、手势 `fastcache_384k`、中文 ASR 重新导出 | 使用 Linux／WSL 生成的模型与契约，再构建 Windows 固件 | 支持相应导出预设 |
 | `img_class/et_fvp` 默认 ExecuTorch PTE 准备 | 使用兼容的预编译 PTE，路径见 `show` | 可通过 `setup` 准备模型 |
+
+二维码默认预设 `pte_fvp_dedicated` 在 `setup` 时下载预编译 PTE，可直接执行 `build` 或使用 `all`。
+修改 NPU 或内存配置时，可从发布的量化 PT2 或 INT8 TFLite 重新编译。详见 [二维码用例说明](source/app/use_case/qrcode/README.md#从量化模型重新编译)。
 
 Windows 对 Linux／WSL 专用编译运行 `compile` 时会给出 WSL 命令。用 `all` 时，入口在安装依赖前
 提示交接流程。WSL 与 Windows 使用同一份检出时，共用 `build/models`。使用两份检出时，在 WSL 的

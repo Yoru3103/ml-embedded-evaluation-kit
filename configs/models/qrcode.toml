@@ -1,0 +1,65 @@
+# SPDX-FileCopyrightText: Copyright 2026 Arm Limited and/or its affiliates
+# <open-source-office@arm.com>
+# SPDX-License-Identifier: Apache-2.0
+
+base_url = "https://raw.githubusercontent.com/Yoru3103/ml-embedded-evaluation-kit/cf1d24e6af2ecbed6b343fda6851d7f9e6d1d955/"
+
+[[inputs]]
+for_source = "resources_downloaded/qrcode/quantized/quantized.pt2"
+file = "quantized/quantized.pt2"
+path = "resources_downloaded/qrcode/quantized/quantized.pt2"
+sha256 = "698a0c3ab2e59c0f2510a4249fb9577282fe50ce95f6590ef8988b535100b58c"
+
+[[inputs]]
+for_source = "resources_downloaded/qrcode/quantized/quantized.pt2"
+file = "quantized/quantized.json"
+path = "resources_downloaded/qrcode/quantized/quantized.json"
+sha256 = "196d5ab01e1e43032ee38a3ffce7286992cf7b88e498bd56403a85723b243604"
+
+[[inputs]]
+for_source = "resources_downloaded/qrcode/quantized/best_int8.tflite"
+file = "quantized/best_int8.tflite"
+path = "resources_downloaded/qrcode/quantized/best_int8.tflite"
+sha256 = "b71b154a2aa5ed20fe5fc7443aa630182888857a47688303bbae94f81cb420d3"
+
+[precompiled]
+variant = "pte_fvp_dedicated"
+source = "resources_downloaded/qrcode/quantized/quantized.pt2"
+
+[precompiled.match.model]
+mode = "export_model"
+format = "pte"
+image_size = 256
+preprocessing = "mlek-crop"
+output_type = "int8"
+memory_mode = "Dedicated_Sram"
+accelerator_config = "ethos-u85-1024"
+system_config = "Ethos_U85_SYS_DRAM_Mid_1024"
+arena_cache_size = 393216
+vela_config = "scripts/vela/default_vela.ini"
+extra_args = ["--per-channel", "--max-score-error", "0.9", "--min-box-iou", "0.1", "--extra-flag=--optimise=Performance", "--extra-flag=--cop-format=COP1"]
+
+[precompiled.match.build]
+framework = "executorch"
+image_width = 256
+image_height = 256
+resize_mode = "crop"
+npu_id = "U85"
+npu_config_id = "Z1024"
+memory_mode = "Dedicated_Sram"
+cache_size_kib = 384
+
+[[precompiled.files]]
+file = "default/pte_Dedicated_Sram/best.pte"
+path = "pte_Dedicated_Sram/best.pte"
+sha256 = "2f67477c5d63ccbebf5e5e3ba66c1995d2a47b0661fa19095da66f024b18b18e"
+
+[[precompiled.files]]
+file = "default/labels.txt"
+path = "labels.txt"
+sha256 = "ce50b2c1a52bbf56cea280cd794b5b92955a48860ee026c09a02a7494470d7bb"
+
+[[precompiled.files]]
+file = "default/export_report.json"
+path = "export_report.json"
+sha256 = "53617922d16ae0afa1afb1bc885c52e7bb55beef9cb739bf9a5a725e86b7a670"

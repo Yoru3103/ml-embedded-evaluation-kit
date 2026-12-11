@@ -21,6 +21,7 @@ import hashlib
 import logging
 import os
 import shutil
+import ssl
 import subprocess
 import typing
 import urllib
@@ -51,15 +52,17 @@ def create_basic_auth_handler(
     return urllib.request.HTTPBasicAuthHandler(password_mgr)
 
 
-def build_opener(domain: str) -> urllib.request.OpenerDirector:
+def build_opener(domain: str,
+                 context: ssl.SSLContext | None = None) -> urllib.request.OpenerDirector:
     """
     Build an opener for the specified domain.
     HTTP Basic Auth will be used if credentials for the
     provided domain are found in the local ~/.netrc file.
-    :param domain:  The domain for which credentials will be searched in ~/.netrc
-    :return:        The opener with HTTP Basic Auth credentials added if found
+    :param domain:      Domain to look up in ~/.netrc.
+    :param context:     Optional explicit TLS context.
+    :returns:           The opener with HTTP Basic Auth credentials added if found.
     """
-    handlers = []
+    handlers = [urllib.request.HTTPSHandler(context=context)] if context is not None else []
     if default_netrc_path.is_file():
         try:
             # Use the default path lookup so Python keeps applying ~/.netrc
@@ -84,6 +87,8 @@ def download_file(
         dest: Path,
         http_headers: HttpHeadersType,
         expected_sha256: typing.Optional[str] = None,
+        *,
+        context: ssl.SSLContext | None = None,
 ) -> Path:
     """
     Download a file and optionally verify its SHA-256 digest.
@@ -92,10 +97,12 @@ def download_file(
     :param dest:             The destination of downloaded file.
     :param http_headers:     Per-domain HTTP headers for authentication.
     :param expected_sha256:  Expected SHA-256 digest, if known.
+    :param context:          Optional explicit TLS context.
     :return:                 The destination path.
     """
     parsed_url = urllib.parse.urlparse(url)
-    opener = build_opener(parsed_url.netloc)
+    opener = (build_opener(parsed_url.netloc, context) if context
+              else build_opener(parsed_url.netloc))
     request = urllib.request.Request(url)
     headers_for_domain = http_headers.get(parsed_url.netloc, [])
     for key, value in headers_for_domain:

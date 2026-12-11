@@ -8,12 +8,12 @@
 
 | 预设 | 框架 | 内存模式 | 目标 | 输入或功能 | 模型来源 |
 | --- | --- | --- | --- | --- | --- |
-| `pte_fvp_dedicated`（默认） | ExecuTorch | Dedicated 384 KiB | FVP | 静态灰度 BMP | 自备权重 → 导出 PTE |
-| `pte_fpga_dedicated` | ExecuTorch | Dedicated 384 KiB | MPS4 FPGA | 静态灰度 BMP | 自备权重 → 导出 PTE |
-| `pte_fvp_shared` | ExecuTorch | Shared | FVP | 静态灰度 BMP，method pool 在 DDR | 自备权重 → 导出 PTE |
-| `pte_fvp_dequant` | ExecuTorch | Dedicated 384 KiB | FVP | 静态灰度 BMP，模型输出 float32 | 自备权重 → 导出 PTE |
-| `tflm_fvp_dedicated` | TFLM | Dedicated 384 KiB | FVP | 静态灰度 BMP | 自备量化 TFLite → Vela TFLite |
-| `tflm_fpga_dedicated` | TFLM | Dedicated 384 KiB | MPS4 FPGA | 静态灰度 BMP | 自备量化 TFLite → Vela TFLite |
+| `pte_fvp_dedicated`（默认） | ExecuTorch | Dedicated 384 KiB | FVP | 静态灰度 BMP | `setup` 下载预编译 PTE |
+| `pte_fpga_dedicated` | ExecuTorch | Dedicated 384 KiB | MPS4 FPGA | 静态灰度 BMP | 量化 PT2 → PTE |
+| `pte_fvp_shared` | ExecuTorch | Shared | FVP | 静态灰度 BMP，method pool 在 DDR | 量化 PT2 → PTE |
+| `pte_fvp_dequant` | ExecuTorch | Dedicated 384 KiB | FVP | 静态灰度 BMP，模型输出 float32 | 量化 PT2 → PTE |
+| `tflm_fvp_dedicated` | TFLM | Dedicated 384 KiB | FVP | 静态灰度 BMP | INT8 TFLite → Vela TFLite |
+| `tflm_fpga_dedicated` | TFLM | Dedicated 384 KiB | MPS4 FPGA | 静态灰度 BMP | INT8 TFLite → Vela TFLite |
 | `tflm_fvp_dequant` | TFLM | Dedicated 384 KiB | FVP | 静态灰度 BMP，模型输出 float32 | 自备预编译 TFLite |
 | `semihost_fvp` | ExecuTorch | Dedicated 384 KiB | FVP | 常驻，接收图片或摄像头画面 | 自备权重 → 导出 PTE |
 | `uart_fpga` | ExecuTorch | Dedicated 384 KiB | MPS4 FPGA | 板卡 UART 接收图片 | 自备权重 → 导出 PTE |
@@ -21,14 +21,33 @@
 
 ### 首次构建和运行
 
-从 `best-bifpn.pt` 导出默认 PTE 时，先按 `show` 输出准备权重和校准、验证数据，再在 Linux／WSL 运行：
+Windows、Linux 和 WSL 都可以直接使用默认 PTE。`setup` 从 Git 获取模型与报告，并校验 SHA-256。
 
 ```sh
-python mlek.py show qrcode --variant pte_fvp_dedicated
-python mlek.py all qrcode --variant pte_fvp_dedicated --run
+python mlek.py setup qrcode
+python mlek.py build qrcode
+python mlek.py run qrcode
 ```
 
-已有量化 TFLite 源模型时，将其放到 `resources_downloaded/qrcode/tflite/best_int8.tflite`，即可在 Windows 或 Linux／WSL 执行 `python mlek.py all qrcode --variant tflm_fvp_dedicated --run`。FVP 上查看灰度样本和旋转检测框。FPGA 预设使用 `--package`。
+也可用 `python mlek.py all qrcode --run`。默认配置会跳过模型编译。
+
+### 从量化模型重新编译
+
+量化模型包包含两种格式，`setup` 会将当前预设所需的格式放到 `resources_downloaded/qrcode/quantized/`。
+发布版本的输入为 256×256 灰度图，使用 `mlek-crop`。调整内存模式或 NPU 编译配置时，可以直接使用量化模型。
+更换输入尺寸或预处理时，需要准备匹配的模型。
+
+```sh
+# Linux / WSL，使用量化 PT2 生成 Shared SRAM PTE
+python3 mlek.py setup qrcode --variant pte_fvp_shared
+python3 mlek.py compile qrcode --variant pte_fvp_shared
+
+# Windows 或 Linux / WSL，使用量化 TFLite 生成 Vela TFLite
+python mlek.py setup qrcode --variant tflm_fvp_dedicated
+python mlek.py compile qrcode --variant tflm_fvp_dedicated
+```
+
+编译完成后，使用同一预设执行 `build` 和 `run`。默认 PTE 和两个量化格式的版本见 [模型资源清单](../../../../configs/models/qrcode.toml)。
 
 常驻模式首次需要为 `semihost_fvp` 准备模型。准备好相同的源权重后，在 Linux／WSL 启动 FVP。FVP 开始等待图片时，从第二个终端发送：
 
@@ -50,9 +69,8 @@ python mlek.py send qrcode resources/qrcode/smaples/01.bmp --variant uart_fpga -
 
 ### 已有模型和构建环境
 
-默认 PTE 导出报告位于 `build/models/qrcode/pte_fvp_dedicated/export_report.json`。
-WSL 和 Windows 使用两份检出时，可将 WSL 的模型输出根目录指向 Windows 的 `build/models`。
-模型导出完成后，在 Windows 为同一预设执行 `setup`，然后构建并运行。见 [跨平台模型交接](../../../../docs/sections/unified_cli.md#wsl-编译模型windows-构建固件)。
+`setup` 将默认 PTE、标签和报告放到 `build/models/qrcode/pte_fvp_dedicated/`。
+自行用 WSL 编译时，WSL 和 Windows 可以共享模型输出目录。见 [跨平台模型交接](../../../../docs/sections/unified_cli.md#wsl-编译模型windows-构建固件)。
 
 ```sh
 python mlek.py build qrcode --variant pte_fvp_dedicated
@@ -69,7 +87,7 @@ python mlek.py run qrcode --variant pte_fvp_dedicated
 
 | 参数 | 默认值或来源 | 生效阶段 | 可选值与用途 |
 | --- | --- | --- | --- |
-| `model.source_model`、`model.mode` | `resources_downloaded/yolo_QRcode/best-bifpn.pt`、`export_model` | 模型编译 | PT 权重走导出，量化 TFLite 预设走 `vela`，已有目标模型可用 `external` 登记。 |
+| `model.source_model`、`model.mode` | `resources_downloaded/qrcode/quantized/quantized.pt2`、`export_model` | 模型编译 | 量化 PT2 可重新编译 PTE，INT8 TFLite 可用 `vela`，已有目标模型可用 `external` 登记。 |
 | `model.calibration_dir`、`model.validation_dir` | `resources_downloaded/qrcode/calibration_merged/images/` 下的 `calibration`、`validation` | 模型编译 | 导出时使用的校准与验证样本目录。 |
 | `model.image_size`、`model.image_width`、`model.image_height` | 方形边长 `256` 像素，宽和高默认取边长 | 模型编译 | 方形用 `image_size`，矩形分别设置 `image_width` 和 `image_height`。宽高均需为 32 的倍数。 |
 | `build.image_width`、`build.image_height` | 均为 `256` 像素 | 构建、发送 | 固件尺寸和主机发送图像的尺寸应与模型一致。构建读取模型契约内的尺寸，有交互时也需设置这两个字段。 |
