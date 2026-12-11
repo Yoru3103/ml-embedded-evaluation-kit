@@ -8,17 +8,23 @@
 
 | 预设 | 框架 | 内存模式 | 目标 | 输入或功能 | 模型来源 |
 | --- | --- | --- | --- | --- | --- |
-| `fvp_dedicated`（默认） | ExecuTorch | Dedicated 384 KiB | FVP | 四步生成，保存 RGB | 自备检查点 → 导出 PTE |
+| `fvp_dedicated`（默认） | ExecuTorch | Dedicated 384 KiB | FVP | 四步生成，保存 RGB | `setup` 下载预编译 PTE 和参数头文件 |
 | `fvp_shared` | ExecuTorch | Shared | FVP | 四步生成，保存 RGB | 自备检查点 → 导出 PTE |
 | `fvp_preview_8step` | ExecuTorch | Dedicated 384 KiB | FVP | 八步生成，开启预览 | 自备检查点 → 导出 PTE |
 | `fpga_uart_image` | ExecuTorch | Dedicated 384 KiB | MPS4 FPGA | 板卡生成，通过 UART 取图 | 自备检查点 → 导出 PTE |
 
 ### 首次构建和运行
 
-先准备配套 Pico-face 模型检查点。默认目录见 `show` 的 `model.source_model`，可用本地配置指向自己的目录。`all` 会从检查点导出模型并编译固件。
+默认预设由 `setup` 下载编译产物和 `PicoFaceParams.hpp`，随后直接构建。不带预编译模型的预设仍通过
+`model.source_model` 指定检查点的位置。
+
+量化包中的 DiT（A16W8）和 decoder（A8W8）接收 `8×16×16` latent，DiT 另接收 128 维条件。
+`setup` 将两份 PT2 和量化报告放到 `resources_downloaded/pico_face/quantized/`。
 
 ```sh
-python mlek.py all pico_face --variant fvp_dedicated --run
+python mlek.py setup pico_face
+python mlek.py build pico_face
+python mlek.py run pico_face
 ```
 
 默认四步 FVP 路径会打印 `Simulator output` 和 `Image`，并检查 128 × 128 RGB 文件。需要八步预览时，选择 `fvp_preview_8step`。板卡加载固件并生成图像后，在 Windows 执行取图命令。

@@ -153,7 +153,7 @@ Windows `img_class/et_fvp` 的 `setup` 准备运行环境，预编译 PTE 按 `s
 ### 通过 setup 获取预编译模型
 
 `qrcode`、`ad`、`asr`、`coco_detection`、`gesture_detection`、`img_class`、`inference_runner`、
-`kws`、`kws_asr`、`noise_reduction`、`object_detection` 和 `vww` 的默认预设提供编译产物。
+`kws`、`kws_asr`、`noise_reduction`、`object_detection`、`pico_face` 和 `vww` 的默认预设提供编译产物。
 例如，首次准备图像分类用例后可直接构建固件。
 
 ```sh

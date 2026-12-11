@@ -1,0 +1,61 @@
+# SPDX-FileCopyrightText: Copyright 2026 Arm Limited and/or its affiliates
+# <open-source-office@arm.com>
+# SPDX-License-Identifier: Apache-2.0
+
+base_url = "https://raw.githubusercontent.com/Yoru3103/mlek-models/115c7efcc54511a4bdee38edd9d5cbd3e7ebc939/models/pico_face/"
+
+[[inputs]]
+for_source = "../arm-pico-face/CMSIS-Executorch/model/pico_faces"
+file = "quantized/pico_face_m3_long_cfg_decode_latent8x16x16_a8w8.pt2"
+path = "resources_downloaded/pico_face/quantized/pico_face_m3_long_cfg_decode_latent8x16x16_a8w8.pt2"
+sha256 = "64ab23db4d7225457673e6358caccda7f6127e2aa9e4eebf8c53e25686366722"
+
+[[inputs]]
+for_source = "../arm-pico-face/CMSIS-Executorch/model/pico_faces"
+file = "quantized/pico_face_m3_long_cfg_dit_step_latent8x16x16_cond128_a16w8.pt2"
+path = "resources_downloaded/pico_face/quantized/pico_face_m3_long_cfg_dit_step_latent8x16x16_cond128_a16w8.pt2"
+sha256 = "d6e247410a4ee0a83d68ff224c8d2761b99c1a2bde82441d85231c5cd11ccfb5"
+
+[[inputs]]
+for_source = "../arm-pico-face/CMSIS-Executorch/model/pico_faces"
+file = "quantized/export_report.json"
+path = "resources_downloaded/pico_face/quantized/export_report.json"
+sha256 = "cde0a876a3548f14e4dd96d972badfd00fb599b4d711ddb8fdf29bce8b4ea5e7"
+
+[precompiled]
+variant = "fvp_dedicated"
+source = "../arm-pico-face/CMSIS-Executorch/model/pico_faces"
+
+[precompiled.match.model]
+mode = "pico_face"
+format = "pte"
+memory_mode = "Dedicated_Sram"
+accelerator_config = "ethos-u85-1024"
+system_config = "Ethos_U85_SYS_DRAM_Mid_1024"
+arena_cache_size = 393216
+vela_config = "scripts/vela/default_vela.ini"
+extra_args = ["--variant", "m3_long_cfg"]
+
+[precompiled.match.build]
+framework = "executorch"
+npu_enabled = true
+npu_id = "U85"
+npu_config_id = "Z1024"
+memory_mode = "Dedicated_Sram"
+cache_size_kib = 384
+target_subsystem = "sse-320"
+
+[[precompiled.files]]
+file = "default/pico_face_latent8x16x16_rgb128x128_u85_1024_dedicated_384kib.pte"
+path = "pico_face_latent8x16x16_rgb128x128_u85_1024_dedicated_384kib.pte"
+sha256 = "070d7215298021719b8d909ef9251117b38a9604f9bbf87e4c62e408ca00c4a1"
+
+[[precompiled.files]]
+file = "default/PicoFaceParams.hpp"
+path = "PicoFaceParams.hpp"
+sha256 = "e63b0120432bdeb92fb4d11bc28d4e700edb4b93a902d3baa68daa7aadc7806e"
+
+[[precompiled.files]]
+file = "default/compile_contract.json"
+path = "compile_contract.json"
+sha256 = "20b0930cde021215296a97b111a18effb9ff97ebec298ca176554f704cbd99c0"

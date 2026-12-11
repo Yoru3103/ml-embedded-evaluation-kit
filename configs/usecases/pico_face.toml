@@ -136,6 +136,9 @@ extra_packages = ["tosa-tools==2026.5.0", "ml-dtypes==0.5.1"]
 [variants.fvp_dedicated]
 description = "Generate a four-step RGB image on FVP"
 
+[variants.fvp_dedicated.setup]
+model_manifest = "configs/models/pico_face.toml"
+
 [variants.fvp_shared]
 description = "Generate a four-step RGB image with a Shared SRAM scratch pool"
 
