@@ -2,29 +2,29 @@
 # <open-source-office@arm.com>
 # SPDX-License-Identifier: Apache-2.0
 
-base_url = "https://raw.githubusercontent.com/Yoru3103/ml-embedded-evaluation-kit/cf1d24e6af2ecbed6b343fda6851d7f9e6d1d955/"
+base_url = "https://raw.githubusercontent.com/Yoru3103/ml-embedded-evaluation-kit/bfa2ddc2d5b248aa2b3a475ed1639cd908ce8a15/"
 
 [[inputs]]
-for_source = "resources_downloaded/qrcode/quantized/quantized.pt2"
-file = "quantized/quantized.pt2"
-path = "resources_downloaded/qrcode/quantized/quantized.pt2"
+for_source = "resources_downloaded/qrcode/quantized/qrcod_256x256_int8.pt2"
+file = "quantized/qrcod_256x256_int8.pt2"
+path = "resources_downloaded/qrcode/quantized/qrcod_256x256_int8.pt2"
 sha256 = "698a0c3ab2e59c0f2510a4249fb9577282fe50ce95f6590ef8988b535100b58c"
 
 [[inputs]]
-for_source = "resources_downloaded/qrcode/quantized/quantized.pt2"
-file = "quantized/quantized.json"
-path = "resources_downloaded/qrcode/quantized/quantized.json"
+for_source = "resources_downloaded/qrcode/quantized/qrcod_256x256_int8.pt2"
+file = "quantized/qrcod_256x256_int8.json"
+path = "resources_downloaded/qrcode/quantized/qrcod_256x256_int8.json"
 sha256 = "196d5ab01e1e43032ee38a3ffce7286992cf7b88e498bd56403a85723b243604"
 
 [[inputs]]
-for_source = "resources_downloaded/qrcode/quantized/best_int8.tflite"
-file = "quantized/best_int8.tflite"
-path = "resources_downloaded/qrcode/quantized/best_int8.tflite"
+for_source = "resources_downloaded/qrcode/quantized/qrcod_256x256_int8.tflite"
+file = "quantized/qrcod_256x256_int8.tflite"
+path = "resources_downloaded/qrcode/quantized/qrcod_256x256_int8.tflite"
 sha256 = "b71b154a2aa5ed20fe5fc7443aa630182888857a47688303bbae94f81cb420d3"
 
 [precompiled]
 variant = "pte_fvp_dedicated"
-source = "resources_downloaded/qrcode/quantized/quantized.pt2"
+source = "resources_downloaded/qrcode/quantized/qrcod_256x256_int8.pt2"
 
 [precompiled.match.model]
 mode = "export_model"
@@ -50,8 +50,9 @@ memory_mode = "Dedicated_Sram"
 cache_size_kib = 384
 
 [[precompiled.files]]
-file = "default/pte_Dedicated_Sram/best.pte"
-path = "pte_Dedicated_Sram/best.pte"
+file = "default/pte_Dedicated_Sram/qrcod_256x256_u85_1024_dedicated_384kib.pte"
+path = "pte_Dedicated_Sram/qrcod_256x256_u85_1024_dedicated_384kib.pte"
+renamed_from = "pte_Dedicated_Sram/best.pte"
 sha256 = "2f67477c5d63ccbebf5e5e3ba66c1995d2a47b0661fa19095da66f024b18b18e"
 
 [[precompiled.files]]
@@ -62,4 +63,4 @@ sha256 = "ce50b2c1a52bbf56cea280cd794b5b92955a48860ee026c09a02a7494470d7bb"
 [[precompiled.files]]
 file = "default/export_report.json"
 path = "export_report.json"
-sha256 = "53617922d16ae0afa1afb1bc885c52e7bb55beef9cb739bf9a5a725e86b7a670"
+sha256 = "40f977c5fba7e7ea8d6e9471f3fbb30b9b065e66359d9512796ce8cde91a62d2"

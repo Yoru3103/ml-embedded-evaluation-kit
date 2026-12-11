@@ -33,7 +33,7 @@ python mlek.py run qrcode
 
 ### 从量化模型重新编译
 
-量化模型包包含两种格式，`setup` 会将当前预设所需的格式放到 `resources_downloaded/qrcode/quantized/`。
+量化模型包包含 `qrcod_256x256_int8.pt2` 和 `qrcod_256x256_int8.tflite`。`setup` 会将当前预设所需的格式放到 `resources_downloaded/qrcode/quantized/`。
 发布版本的输入为 256×256 灰度图，使用 `mlek-crop`。调整内存模式或 NPU 编译配置时，可以直接使用量化模型。
 更换输入尺寸或预处理时，需要准备匹配的模型。
 
@@ -70,6 +70,8 @@ python mlek.py send qrcode resources/qrcode/smaples/01.bmp --variant uart_fpga -
 ### 已有模型和构建环境
 
 `setup` 将默认 PTE、标签和报告放到 `build/models/qrcode/pte_fvp_dedicated/`。
+默认 PTE 名为 `qrcod_256x256_u85_1024_dedicated_384kib.pte`。Shared SRAM 的编译产物名为
+`qrcod_256x256_u85_1024_shared.pte`。
 自行用 WSL 编译时，WSL 和 Windows 可以共享模型输出目录。见 [跨平台模型交接](../../../../docs/sections/unified_cli.md#wsl-编译模型windows-构建固件)。
 
 ```sh
@@ -87,7 +89,7 @@ python mlek.py run qrcode --variant pte_fvp_dedicated
 
 | 参数 | 默认值或来源 | 生效阶段 | 可选值与用途 |
 | --- | --- | --- | --- |
-| `model.source_model`、`model.mode` | `resources_downloaded/qrcode/quantized/quantized.pt2`、`export_model` | 模型编译 | 量化 PT2 可重新编译 PTE，INT8 TFLite 可用 `vela`，已有目标模型可用 `external` 登记。 |
+| `model.source_model`、`model.mode` | `resources_downloaded/qrcode/quantized/qrcod_256x256_int8.pt2`、`export_model` | 模型编译 | 量化 PT2 可重新编译 PTE，INT8 TFLite 可用 `vela`，已有目标模型可用 `external` 登记。 |
 | `model.calibration_dir`、`model.validation_dir` | `resources_downloaded/qrcode/calibration_merged/images/` 下的 `calibration`、`validation` | 模型编译 | 导出时使用的校准与验证样本目录。 |
 | `model.image_size`、`model.image_width`、`model.image_height` | 方形边长 `256` 像素，宽和高默认取边长 | 模型编译 | 方形用 `image_size`，矩形分别设置 `image_width` 和 `image_height`。宽高均需为 32 的倍数。 |
 | `build.image_width`、`build.image_height` | 均为 `256` 像素 | 构建、发送 | 固件尺寸和主机发送图像的尺寸应与模型一致。构建读取模型契约内的尺寸，有交互时也需设置这两个字段。 |

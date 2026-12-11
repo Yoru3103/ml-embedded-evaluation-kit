@@ -29,7 +29,7 @@ default_variant = "pte_fvp_dedicated"
 
 [model]
 # --- 常用：模型路径与导出/量化输入 ---
-source_model = "resources_downloaded/qrcode/quantized/quantized.pt2"
+source_model = "resources_downloaded/qrcode/quantized/qrcod_256x256_int8.pt2"
 calibration_dir = "resources_downloaded/qrcode/calibration_merged/images/calibration"
 validation_dir = "resources_downloaded/qrcode/calibration_merged/images/validation"
 image_size = 256
@@ -179,7 +179,7 @@ extra_packages = []
 [variants.tflm_fvp_dedicated.model]
 mode = "vela"
 format = "tflm"
-source_model = "resources_downloaded/qrcode/quantized/best_int8.tflite"
+source_model = "resources_downloaded/qrcode/quantized/qrcod_256x256_int8.tflite"
 extra_args = ["--optimise=Performance", "--cop-format=COP1"]
 
 [variants.tflm_fvp_dedicated.build]
@@ -197,7 +197,7 @@ extra_packages = []
 [variants.tflm_fpga_dedicated.model]
 mode = "vela"
 format = "tflm"
-source_model = "resources_downloaded/qrcode/quantized/best_int8.tflite"
+source_model = "resources_downloaded/qrcode/quantized/qrcod_256x256_int8.tflite"
 extra_args = ["--optimise=Performance", "--cop-format=COP1"]
 
 [variants.tflm_fpga_dedicated.build]

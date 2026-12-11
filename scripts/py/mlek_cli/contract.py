@@ -8,6 +8,8 @@ import json
 import os
 from pathlib import Path, PureWindowsPath
 
+from mlek_tools.use_case.model_names import compiled_model_name
+
 from .runtime import Context, write_json
 
 
@@ -60,9 +62,12 @@ def planned_artifact(ctx: Context) -> Path:
     if model["mode"] in ("external", "default_resource", "asr_zh"):
         return ctx.root / source
     if model["mode"] == "vela":
-        return output / f"{source.stem}_vela.tflite"
+        return (output / qrcode_compile_name(model, ".tflite") if ctx.usecase == "qrcode"
+                else vela_generated_path(ctx))
     group = "pte" if build["framework"] == "executorch" else "tflm"
     name = model.get("artifact_name") or ("best.pte" if group == "pte" else "best_int8_vela.tflite")
+    if ctx.usecase == "qrcode" and model["mode"] == "export_model" and source.suffix == ".pt2":
+        name = qrcode_compile_name(model, ".pte")
     if model["mode"] == "fastcache":
         label = (f"{build['cache_size_kib']}k" if build["memory_mode"] == "Dedicated_Sram"
                  else "shared")
@@ -70,6 +75,30 @@ def planned_artifact(ctx: Context) -> Path:
     fixed = {"hand_pose_pt2e": "hand_pose_u85-1024_ded_256KiB_mixed.pte",
              "pico_face": "pico_face.pte"}
     return output / fixed.get(model["mode"], f"{group}_{build['memory_mode']}/{name}")
+
+
+def vela_generated_path(ctx: Context) -> Path:
+    """Locate the output name assigned by the native Vela CLI.
+
+    :param ctx: Invocation.
+    :returns:   Path before any rename.
+    """
+    model = ctx.cfg["model"]
+    return ctx.root / model["output_dir"] / f"{Path(model['source_model']).stem}_vela.tflite"
+
+
+def qrcode_compile_name(model: dict, suffix: str) -> str:
+    """Resolve a QR-code artifact name from its effective compiler flags.
+
+    :param model:   Resolved model settings.
+    :param suffix:  Deployment format extension.
+    :returns:       Compiled artifact basename.
+    """
+    size = model["image_size"]
+    width, height = (model.get(dim) or size for dim in ("image_width", "image_height"))
+    return compiled_model_name(f"qrcod_{width}x{height}",
+                               configuration(model) | {"output_type": model.get("output_type")},
+                               suffix)
 
 
 def configuration(model: dict) -> dict:

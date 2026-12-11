@@ -7,7 +7,7 @@ import os
 import shlex
 
 from .config import resolve
-from .contract import contract_path, load_contract, planned_artifact, publish
+from .contract import contract_path, load_contract, planned_artifact, publish, vela_generated_path
 from .runtime import Command, Context, write_json
 
 LINUX_MODEL_MODES = ("export_model", "hand_pose_pt2e", "asr_zh", "qrcode_qoperator")
@@ -157,7 +157,23 @@ def compile_model(ctx: Context):
         if not ctx.dry:
             load_contract(path, model, build)
         return
-    publish(ctx, planned_artifact(ctx))
+    publish_compiled(ctx)
+
+
+def publish_compiled(ctx: Context):
+    """Give Vela QR artifacts a deployment-specific name and register the output.
+
+    :param ctx: Invocation.
+    """
+    path = planned_artifact(ctx)
+    if (ctx.usecase == "qrcode" and ctx.cfg["model"]["mode"] == "vela"
+            and not ctx.cfg["build"].get("model_path")):
+        generated = vela_generated_path(ctx)
+        ctx.require(generated, "Inspect Vela compilation output")
+        print(f"Rename {generated} -> {path}")
+        if not ctx.dry:
+            generated.replace(path)
+    publish(ctx, path)
 
 
 def gesture_fastcache(ctx: Context):

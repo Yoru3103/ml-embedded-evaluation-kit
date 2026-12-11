@@ -49,20 +49,23 @@ def default_files(ctx: Context, assets: dict) -> list[dict]:
     return bundle["files"]
 
 
-def download(url: str, path: Path, digest: str, dry: bool):
+def download(url: str, path: Path, digest: str, dry: bool, replace_digest: str = ""):
     """Verify cached resources and publish verified downloads atomically.
 
-    :param url:     Pinned download URL.
-    :param path:    Destination.
-    :param digest:  Expected SHA-256.
-    :param dry:     Print plans without reading or writing downloaded files.
+    :param url:             Pinned download URL.
+    :param path:            Destination.
+    :param digest:          Expected SHA-256.
+    :param dry:             Print plans without reading or writing downloaded files.
+    :param replace_digest:  Exact digest of a verified prior report that may be replaced.
     """
     if path.is_file() and not dry:
-        if sha256(path) != digest:
+        existing = sha256(path)
+        if existing == digest:
+            print(f"Reuse {path}")
+            return
+        if existing != replace_digest:
             raise ValueError(f"SHA-256 mismatch for local model resource {path}. "
                              "Move it aside to install the pinned version")
-        print(f"Reuse {path}")
-        return
     print(f"Download {url} -> {path}")
     if dry:
         return
@@ -76,9 +79,28 @@ def download(url: str, path: Path, digest: str, dry: bool):
             download_file(url, temporary, {}, digest, context=context)
         except RuntimeError as exc:
             raise ValueError(str(exc)) from exc
-        if path.is_file() and sha256(path) != digest:
+        if path.is_file() and sha256(path) not in (digest, replace_digest):
             raise ValueError(f"Model resource changed during download: {path}")
         temporary.replace(path)
+
+
+def matches_renamed_release(report: Path, fields: dict, files: list[dict]) -> bool:
+    """Check that a legacy contract references the same model and labels as the release.
+
+    :param report:  Existing compile report.
+    :param fields:  Verified artifact paths from the existing report.
+    :param files:   Pinned files for the release.
+    :returns:       Whether setup may replace the report to adopt the revised filename.
+    """
+    model = Path(fields["model_path"])
+    renamed = any(file.get("renamed_from")
+                  and (report.parent / file["renamed_from"]).resolve() == model
+                  and sha256(model) == file["sha256"] for file in files)
+    if not renamed or not fields.get("labels_path"):
+        return renamed
+    labels = Path(fields["labels_path"]).resolve()
+    return any((report.parent / file["path"]).resolve() == labels
+               and labels.is_file() and sha256(labels) == file["sha256"] for file in files)
 
 
 def prepare(ctx: Context):
@@ -100,12 +122,14 @@ def prepare(ctx: Context):
         return
     report = contract_path(ctx)
     locked_report = next(file for file in files if file["path"] == report.name)
-    if not ctx.dry and report.is_file() and sha256(report) != locked_report["sha256"]:
-        load_contract(report, model, ctx.cfg["build"])
-        print(f"Reuse local export {report}")
-        return
+    previous_digest = sha256(report) if not ctx.dry and report.is_file() else ""
+    if previous_digest and previous_digest != locked_report["sha256"]:
+        fields = load_contract(report, model, ctx.cfg["build"])
+        if not matches_renamed_release(report, fields, files):
+            print(f"Reuse local export {report}")
+            return
     for file in files:
         download(urljoin(base_url, file["file"]), report.parent / file["path"],
-                 file["sha256"], ctx.dry)
+                 file["sha256"], ctx.dry, previous_digest if file is locked_report else "")
     if not ctx.dry:
         load_contract(report, model, ctx.cfg["build"])

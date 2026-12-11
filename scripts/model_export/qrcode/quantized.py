@@ -12,6 +12,8 @@ import sys
 
 import torch
 
+from mlek_tools.use_case.model_names import compiled_model_name
+
 from model_export.common.reporting import export_manifest
 from model_export.qrcode.backends import lower_quantized_qrcode
 from model_export.qrcode.pt2_cache import file_hash
@@ -26,8 +28,8 @@ def run_export(args: argparse.Namespace) -> dict:
     sidecar = json.loads(args.model.with_suffix(".json").read_text(encoding="utf-8"))
     metadata = sidecar["contract"]
     size = metadata["image_size"]
-    width, height = (size, size) if isinstance(size, int) else size
-    if ((args.image_width, args.image_height) != (width, height)
+    dimensions = (size, size) if isinstance(size, int) else tuple(size)
+    if ((args.image_width, args.image_height) != dimensions
             or args.preprocessing != sidecar["preprocessing"]
             or args.io_layout != sidecar["io_layout"]):
         raise ValueError("The published PT2 has fixed image dimensions, preprocessing and layout")
@@ -51,7 +53,9 @@ def run_export(args: argparse.Namespace) -> dict:
             options.memory_mode = mode
             if mode == "Shared_Sram":
                 options.arena_cache_size = None
-            relative = Path(f"pte_{mode}/best.pte")
+            name = compiled_model_name(f"qrcod_{dimensions[0]}x{dimensions[1]}",
+                                       vars(options), ".pte")
+            relative = Path(f"pte_{mode}") / name
             options.output = args.output_dir / relative
             record = lower_quantized_qrcode(deepcopy(graph), program.example_inputs[0][0],
                                             metadata, options)

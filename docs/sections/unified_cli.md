@@ -138,6 +138,17 @@ Windows 可原生执行 Vela，例如 `python mlek.py compile coco_detection --v
 和构建报告，接着即可 `build`。`all` 在默认配置下会跳过模型编译。需要自行导出 PTE 时，Windows 会给出 WSL 命令。
 Windows `img_class/et_fvp` 的 `setup` 准备运行环境，预编译 PTE 按 `show` 中的路径放置。
 
+### 已发布模型的命名
+
+量化模型采用 `<模型名>_<宽>x<高>_<精度>.<格式>`。编译产物采用
+`<模型名>_<宽>x<高>_<NPU和配置>_<内存模式>[_<cache大小>].<格式>`。
+仅 Dedicated SRAM 附加 cache 大小，单位写为 `kib`。浮点输出版本在扩展名前追加 `_fp32out`。
+图像模型保留宽高，语音和语言模型改用影响部署的输入规格，例如采样窗口或上下文长度。
+
+二维码的模型名前缀为 `qrcod`。例如，`qrcod_256x256_int8.tflite` 是量化输入，
+`qrcod_256x256_u85_1024_dedicated_384kib.pte` 是编译产物。
+`setup` 通过[模型清单](../../configs/models/qrcode.toml)指定的提交下载，每个文件校验 SHA-256。
+
 ### WSL 编译模型，Windows 构建固件
 
 WSL 和 Windows 操作同一份检出时，`build/models/<usecase>/<variant>` 指向同一目录。

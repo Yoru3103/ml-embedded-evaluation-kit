@@ -13,10 +13,24 @@ from unittest.mock import patch
 
 from mlek_cli import cli, contract
 from mlek_cli.runtime import write_json
+from mlek_tools.use_case.model_names import compiled_model_name
 
 
 class ModelAssetsTests(unittest.TestCase):
     """Install a pinned bundle in a fresh checkout without network or pip."""
+
+    def test_compiled_model_names(self):
+        """Encode geometry, target, memory mode and the applicable cache budget."""
+        options = {"target": "ethos-u85-1024", "memory_mode": "Dedicated_Sram",
+                   "arena_cache_size": 393216}
+        self.assertEqual("qrcod_256x256_u85_1024_dedicated_384kib.pte",
+                         compiled_model_name("qrcod_256x256", options, ".pte"))
+        shared = options | {"memory_mode": "Shared_Sram"}
+        self.assertEqual("qrcod_256x160_u85_1024_shared.tflite",
+                         compiled_model_name("qrcod_256x160", shared, ".tflite"))
+        fp32 = options | {"output_type": "float32", "arena_cache_size": 262144}
+        self.assertEqual("qrcod_256x256_u85_1024_dedicated_256kib_fp32out.pte",
+                         compiled_model_name("qrcod_256x256", fp32, ".pte"))
 
     def test_setup_installs_and_reuses_a_pinned_default(self):
         """Install resources, build directly, and preserve a local quantized file."""
@@ -36,7 +50,8 @@ class ModelAssetsTests(unittest.TestCase):
                                         "system_config": "Ethos_U85_SYS_DRAM_Mid_1024",
                                         "preprocessing": "mlek-crop", "arena_cache_size": 393216}}
             write_json(release / "export_report.json", report)
-            (root / "models.toml").write_text(
+            manifest = root / "models.toml"
+            manifest.write_text(
                 f'base_url = "{release.as_uri()}/"\n'
                 '[[inputs]]\nfile = "quantized.pt2"\n'
                 f'for_source = "{model}"\npath = "{model}"\n'
@@ -60,8 +75,31 @@ class ModelAssetsTests(unittest.TestCase):
                     self.assertEqual(0, cli.main(["all", "--dry-run", *args], root))
                 self.assertIn("[build]", plan.getvalue())
                 self.assertNotIn("[compile]", plan.getvalue())
-                (release / "best.pte").unlink()
+                rename_asset_release(release, manifest, report)
+                self.assertEqual(0, cli.main(["setup", *args], root), stream.getvalue())
+                model_dir = root / "build/models/qrcode/pte_fvp_dedicated"
+                self.assertTrue((model_dir / "renamed.pte").is_file(), stream.getvalue())
+                self.assertIn("renamed.pte", (model_dir / "export_report.json").read_text())
+                (release / "renamed.pte").unlink()
                 self.assertEqual(0, cli.main(["setup", *args], root), stream.getvalue())
                 (root / model).write_bytes(b"local model")
                 self.assertEqual(1, cli.main(["setup", *args], root), stream.getvalue())
                 self.assertEqual(b"local model", (root / model).read_bytes())
+
+
+def rename_asset_release(release: Path, manifest: Path, report: dict):
+    """Publish a revised filename for the test fixture's identical model.
+
+    :param release:     Test asset repository.
+    :param manifest:    Test download manifest.
+    :param report:      Original model contract.
+    """
+    path = release / "export_report.json"
+    old_digest = contract.sha256(path)
+    (release / "best.pte").rename(release / "renamed.pte")
+    write_json(path, report | {"model_path": "renamed.pte"})
+    updated = manifest.read_text().replace(old_digest, contract.sha256(path))
+    updated = updated.replace('file = "best.pte"\npath = "best.pte"',
+                              'file = "renamed.pte"\npath = "renamed.pte"\n'
+                              'renamed_from = "best.pte"')
+    manifest.write_text(updated, encoding="utf-8")
